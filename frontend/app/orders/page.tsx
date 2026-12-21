@@ -110,7 +110,7 @@ export default function Orders() {
                   </span>
                   <h3>{g.name}</h3>
                   <Badge className="order-total" variant="secondary">
-                    {g.status}
+                    {g.status === "locked" ? "Checkout" : g.status}
                   </Badge>
                 </header>
                 <footer>

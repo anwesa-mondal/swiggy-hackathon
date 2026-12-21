@@ -4,6 +4,18 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogTrigger,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogClose,
+} from "@/components/ui/dialog";
+import { Clock3, Users, MapPin } from "lucide-react";
+import type { Group } from "@/lib/campus";
 import { Progress } from "@/components/ui/progress";
 import { useCampus, useResource, useAction, money, when } from "@/lib/campus";
 interface Summary {
@@ -26,7 +38,15 @@ export default function Groups() {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  const group = data?.groups.find((g) => g.id === id);
+  const live = useResource<Group[]>("/campus/groups", 2500);
+  const groups = live.value ?? data?.groups ?? [];
+  const remaining = (time: string) => {
+    const seconds = Math.max(0, Math.ceil((Date.parse(time) - now) / 1000));
+    return (
+      Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
+    );
+  };
+  const group = groups.find((g) => g.id === id);
   const base = "/groups/" + id;
   const bill = useResource<Summary>(
     group?.joined && group.status === "open" ? base + "/summary" : null,
@@ -35,94 +55,282 @@ export default function Groups() {
   const cart = useResource<
     { id: string; menu_item_id: string; quantity: number; student_id: string }[]
   >(group?.joined ? "/cart/" + id : null, 5000);
+  const ordered = group?.status === "ordered" || group?.status === "delivered";
   const charge = useResource<{
     breakdown: { student_id: string; total_contribution: number }[];
-  }>(group?.joined && group.status !== "open" ? base + "/charges" : null);
-  const payment = useResource<{ paid: boolean; total: number }>(
-    group?.joined && group.status === "ordered" ? base + "/payment" : null,
+  }>(group?.joined && ordered ? base + "/charges" : null);
+  const payment = useResource<{
+    paid: boolean;
+    total: number;
+    contribution: number;
+    fees: { amount: number }[];
+  }>(
+    group?.joined &&
+      group.payment === "pending" &&
+      (ordered || group.status === "locked")
+      ? base + "/payment"
+      : null,
+    4000,
   );
   const delivery = useResource<{ status: string; delivery_gate: string }>(
-    group?.joined && group.status !== "open" ? base + "/delivery" : null,
+    group?.joined && ordered ? base + "/delivery" : null,
     10000,
   );
   async function refresh() {
-    await Promise.all([reload(), bill.load(), cart.load()]);
+    await Promise.all([live.load(), reload(), bill.load(), cart.load()]);
   }
   if (!data) return null;
-  if (!group)
+  if (!group) {
+    const active = groups.filter(
+      (g) => g.status === "open" && Date.parse(g.deadline) > now,
+    );
+    const mine = groups.filter((g) => g.joined && !active.includes(g));
     return (
       <section className="page">
-        <h1 className="sr-only">Shared carts</h1>
-        {id && <p>This cart is unavailable at your campus.</p>}
-        {data.groups.map((g) => (
-          <Card className="panel" key={g.id}>
-            <h3>{g.name}</h3>
-            <p>
-              {g.delivery_gate} · {g.status} · {when(g.deadline)}
-            </p>
-            <Button
-              variant="outline"
-              onClick={() => {
-                history.replaceState(null, "", "?id=" + g.id);
-              }}
-            >
-              View cart
-            </Button>
-          </Card>
-        ))}
-        {!data.groups.length && (
-          <Link href="/">Find a restaurant to start a cart</Link>
+        <header className="between flex-wrap gap-3">
+          <div>
+            <h1>Active carts</h1>
+            <p>Choose a restaurant and pickup gate at {data.college}.</p>
+          </div>
+          <Button asChild variant="outline">
+            <Link href="/">Start a cart</Link>
+          </Button>
+        </header>
+        {live.error && <p role="alert">{live.error}</p>}
+        {id && live.value && <p>This cart is unavailable at your campus.</p>}
+        {!active.length && (
+          <p>No open carts yet. Start one from a restaurant menu.</p>
+        )}
+        {[active, mine].map(
+          (list, index) =>
+            list.length > 0 && (
+              <div className="stack" key={index}>
+                {index === 1 && <h2>Your checkouts and past carts</h2>}
+                {list.map((g) => {
+                  const restaurant = data.restaurants.find(
+                    (r) => r.id === g.restaurant_id,
+                  );
+                  return (
+                    <Card className="panel" key={g.id}>
+                      <div className="flex flex-wrap items-center gap-4">
+                        {restaurant?.image && (
+                          <img
+                            className="size-20 rounded-xl object-cover"
+                            src={restaurant.image}
+                            alt=""
+                          />
+                        )}
+                        <div className="flex-1 min-w-44 space-y-1">
+                          <h3>{g.name}</h3>
+                          <p className="flex items-center gap-2">
+                            <MapPin size={16} />
+                            {g.delivery_gate}
+                          </p>
+                          <small className="flex items-center gap-2">
+                            <Users size={16} />
+                            {g.members}{" "}
+                            {g.members === 1 ? "student" : "students"}{" "}
+                            {g.creator_id === data.account
+                              ? " · You’re the admin"
+                              : g.joined
+                                ? " · Joined"
+                                : ""}
+                          </small>
+                        </div>
+                        <Badge
+                          variant="secondary"
+                          className="tabular-nums gap-2 px-3 py-2"
+                        >
+                          <Clock3 size={16} />
+                          {index === 0
+                            ? remaining(g.deadline) + " left"
+                            : g.status === "locked" && g.pay_until
+                              ? "Checkout · " + remaining(g.pay_until)
+                              : g.reason || g.status}
+                        </Badge>
+                        <Button
+                          asChild
+                          variant={g.joined ? "outline" : "default"}
+                        >
+                          <Link href={"/groups?id=" + g.id}>
+                            {g.status === "locked"
+                              ? "View checkout"
+                              : g.joined
+                                ? "View cart"
+                                : "Choose cart"}
+                          </Link>
+                        </Button>
+                      </div>
+                    </Card>
+                  );
+                })}
+              </div>
+            ),
         )}
       </section>
     );
+  }
   const open = group.status === "open" && Date.parse(group.deadline) > now;
   return (
     <section className="page">
       <header>
-        <Link href="/groups">← Shared carts</Link>
+        <Link href="/groups">← Active carts</Link>
         <h1>{group.name}</h1>
         <p>
-          {group.delivery_gate} ·{" "}
-          {open ? "Open until " + when(group.deadline) : group.status}
+          {group.delivery_gate} · {group.members}{" "}
+          {group.members === 1 ? "student" : "students"}{" "}
+          {group.creator_id === data.account && " · You’re the admin"} ·{" "}
+          {open
+            ? "Open until " + when(group.deadline)
+            : group.status === "locked"
+              ? "Checkout"
+              : group.status}
         </p>
       </header>
-      <div className="actions">
-        <Button
-          variant="outline"
-          onClick={() =>
-            action.run(async () => {
-              await navigator.clipboard.writeText(location.href);
-              say("Invite link copied");
-            })
-          }
-        >
-          Copy invite
-        </Button>
-        {!group.joined && open && (
-          <Button
-            onClick={() =>
-              action.run(async () => {
-                await api(base + "/join", "POST");
-                await reload();
-              })
-            }
-          >
-            Join this gate order
-          </Button>
-        )}
-      </div>
+      {open && (
+        <Card className="panel">
+          <div className="flex flex-wrap gap-4 items-center">
+            <Badge className="gap-2 tabular-nums text-base px-3 py-2">
+              <Clock3 size={18} />
+              {remaining(group.deadline)} left
+            </Badge>
+            <div className="flex-1 min-w-48">
+              <b>Checkout starts automatically if the minimum is met.</b>
+              <p className="meta">
+                Remove items freely before time runs out. Then pay within{" "}
+                {data.payment_minutes} minutes or a {money(data.penalty)} fee
+                applies next time.
+              </p>
+            </div>
+            <div className="actions">
+              <Button
+                variant="outline"
+                onClick={() =>
+                  action.run(async () => {
+                    await navigator.clipboard.writeText(location.href);
+                    say("Invite link copied");
+                  })
+                }
+              >
+                Copy invite
+              </Button>
+              {!group.joined && open && (
+                <Button
+                  onClick={() =>
+                    action.run(async () => {
+                      await api(base + "/join", "POST");
+                      await Promise.all([live.load(), reload()]);
+                    })
+                  }
+                >
+                  Join this gate order
+                </Button>
+              )}
+            </div>
+          </div>
+        </Card>
+      )}
+      {group.status === "cancelled" && (
+        <Card className="panel">
+          <h2>{group.reason}</h2>
+          <p>
+            {group.payment === "failed"
+              ? money(data.penalty) + " will be added to your next checkout."
+              : group.payment === "refunded"
+                ? "Your demo payment was refunded."
+                : "No penalty for you."}
+          </p>
+        </Card>
+      )}
+      {!open && group.status === "open" && (
+        <p>Checking the restaurant minimum…</p>
+      )}
+      {group.status === "locked" && group.pay_until && (
+        <Card className="panel">
+          <h2>Checkout · {remaining(group.pay_until)} left</h2>
+          {group.payment === "paid" ? (
+            <p>Contribution paid · Waiting for classmates</p>
+          ) : !group.payment ? (
+            <p>No items to pay for.</p>
+          ) : (
+            payment.value &&
+            !payment.value.paid && (
+              <>
+                <p>
+                  Your food and delivery share ·{" "}
+                  {money(payment.value.contribution)}
+                </p>
+                {payment.value.fees.map((fee, i) => (
+                  <p key={i}>Previous missed checkout · {money(fee.amount)}</p>
+                ))}
+                <div className="actions">
+                  <Button
+                    disabled={action.busy}
+                    onClick={() =>
+                      action.run(async () => {
+                        await api(base + "/payment", "POST", {
+                          accepted_total: payment.value!.total,
+                          success: true,
+                        });
+                        await Promise.all([live.load(), reload()]);
+                      })
+                    }
+                  >
+                    Mock pay {money(payment.value.total)}
+                  </Button>
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button variant="outline">Back out</Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogTitle>Leave this order?</DialogTitle>
+                      <DialogDescription>
+                        This cancels the group order and refunds classmates who
+                        paid. A {money(data.penalty)} fee will be added to your
+                        next checkout.
+                      </DialogDescription>
+                      <DialogFooter>
+                        <DialogClose asChild>
+                          <Button variant="outline">Keep my order</Button>
+                        </DialogClose>
+                        <DialogClose asChild>
+                          <Button
+                            disabled={action.busy}
+                            onClick={() =>
+                              action.run(async () => {
+                                await api(base + "/withdraw", "POST");
+                                await Promise.all([live.load(), reload()]);
+                              })
+                            }
+                          >
+                            Confirm withdrawal
+                          </Button>
+                        </DialogClose>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+                <small>
+                  Backing out now or missing payment adds {money(data.penalty)}{" "}
+                  to your next checkout.
+                </small>
+              </>
+            )
+          )}
+        </Card>
+      )}
       {(action.error ||
         bill.error ||
         cart.error ||
         charge.error ||
-        payment.error ||
+        (group.status === "locked" && payment.error) ||
         delivery.error) && (
         <p role="alert" className="error">
           {action.error ||
             bill.error ||
             cart.error ||
             charge.error ||
-            payment.error ||
+            (group.status === "locked" && payment.error) ||
             delivery.error}
         </p>
       )}
@@ -215,20 +423,6 @@ export default function Groups() {
                     <b>{money(c.amount)}</b>
                   </div>
                 ))}
-                {group.creator_id === data.account && open && (
-                  <Button
-                    disabled={action.busy || !bill.value.meets_minimum_order}
-                    onClick={() =>
-                      action.run(async () => {
-                        await api(base + "/checkout", "POST");
-                        await reload();
-                        say("Shared order confirmed");
-                      })
-                    }
-                  >
-                    Confirm group order
-                  </Button>
-                )}
               </>
             )}
             {delivery.value && (
@@ -243,7 +437,9 @@ export default function Groups() {
                 {money(c.total_contribution)}
               </p>
             ))}
-            {payment.value &&
+            {ordered && group.payment === "paid" && <b>Contribution paid</b>}
+            {ordered &&
+              payment.value &&
               (payment.value.paid ? (
                 <b>Contribution paid</b>
               ) : (

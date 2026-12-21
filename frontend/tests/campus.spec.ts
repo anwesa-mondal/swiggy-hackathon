@@ -29,11 +29,11 @@ test("remember the campus gate, share a cart, unlock a tier, plan and track food
   await expect(page.getByRole("link", { name: "Swiggy Campus" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("button", { name: /Main Gate/ })).toBeVisible();
-  await page.getByRole("link", { name: /Join shared cart/ }).click();
+  await page.getByRole("link", { name: /Active carts/ }).click();
+  await page.getByRole("link", { name: "View cart" }).first().click();
   await page.getByRole("button", { name: "Add", exact: true }).first().click();
   await expect(page.getByText("Restaurant minimum reached")).toBeVisible();
-  await page.getByRole("button", { name: "Confirm group order" }).click();
-  await expect(page.getByRole("button", { name: /Mock pay/ })).toBeVisible();
+  await expect(page.getByText(/Checkout starts automatically/)).toBeVisible();
   await page.getByRole("link", { name: "Campus Bids", exact: true }).click();
   await page.getByRole("button", { name: "Compare meals" }).first().click();
   const bid = page

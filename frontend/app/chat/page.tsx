@@ -1,4 +1,5 @@
 "use client";
+import { Input } from "@/components/ui/input";
 import { useSearchParams } from "next/navigation";
 import { useState, useMemo, useRef, useEffect } from "react";
 import Link from "next/link";
@@ -45,6 +46,7 @@ export default function Chat() {
   const [mode, setMode] = useState("balanced");
   const [sending, setSending] = useState("");
   const [notice, setNotice] = useState("");
+  const [minutes, setMinutes] = useState("15");
   const [groups, setGroups] = useState<string[]>([]);
   const [swaps, setSwaps] = useState<
     {
@@ -399,8 +401,26 @@ export default function Chat() {
                   >
                     Review mock checkout
                   </Button>
+                  <label className="text-sm">
+                    Shared cart timer (minutes)
+                    <Input
+                      type="number"
+                      min={1}
+                      max={1440}
+                      value={minutes}
+                      disabled={!!groups.length}
+                      onChange={(e) => setMinutes(e.target.value)}
+                    />
+                  </label>
                   <Button
                     variant="outline"
+                    disabled={
+                      act.busy ||
+                      !!groups.length ||
+                      !Number.isInteger(+minutes) ||
+                      +minutes < 1 ||
+                      +minutes > 1440
+                    }
                     onClick={() =>
                       act.run(async () => {
                         const gate = plan.requirements?.gate || data.gate;
@@ -415,7 +435,7 @@ export default function Chat() {
                             mode,
                             gate,
                             deadline: new Date(
-                              Date.now() + 3600000,
+                              Date.now() + +minutes * 60000,
                             ).toISOString(),
                           },
                         );
@@ -426,7 +446,11 @@ export default function Chat() {
                   >
                     Create shared carts
                   </Button>
-                  <small>One editable cart per restaurant.</small>
+                  <small>
+                    One campus cart per restaurant. When time runs out, pay
+                    within {data.payment_minutes} minutes or a{" "}
+                    {money(data.penalty)} fee applies next time.
+                  </small>
                   {groups.map((g, i) => (
                     <Link
                       className="underline"
@@ -455,7 +479,16 @@ export default function Chat() {
           />
         </PromptInputBody>
         <PromptInputFooter>
-          {sid && <Button type="button" variant="ghost" size="sm" onClick={()=>location.assign("/chat")}>New chat</Button>}
+          {sid && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => location.assign("/chat")}
+            >
+              New chat
+            </Button>
+          )}
           <PromptInputSubmit
             className="ml-auto"
             aria-label="Send message"

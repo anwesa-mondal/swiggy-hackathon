@@ -28,7 +28,7 @@ export default function Home() {
   const [category, selectCategory] = useState("");
   const [sort, setSort] = useState("recommended");
   if (!data) return null;
-  const group = data.groups.find((g) => g.status === "open");
+
   const categories = [...new Set(data.items.flatMap((i) => i.tags))];
   const dishesFor = (id: string) =>
     data.items.filter((i) => i.restaurant_id === id);
@@ -68,11 +68,9 @@ export default function Home() {
         <div className="tiles">
           {[
             {
-              name: group ? "Join shared cart" : "Shared carts",
-              text: group
-                ? group.name + " · " + group.delivery_gate
-                : "Split an order with classmates",
-              url: group ? "/groups?id=" + group.id : "/groups",
+              name: "Active carts",
+              text: "Choose a cart and split delivery",
+              url: "/groups",
               icon: ShoppingBag,
             },
             {

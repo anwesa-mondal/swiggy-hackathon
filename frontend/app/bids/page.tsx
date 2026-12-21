@@ -74,6 +74,11 @@ export default function Bids() {
     };
   }, [token, offers.load, pools.load, me.load]);
   if (!data) return null;
+  const fees =
+    me.value?.penalties.reduce(
+      (sum, p) => sum + (p.settled ? 0 : Number(p.amount)),
+      0,
+    ) ?? 0;
   function choose(id: string) {
     history.replaceState(null, "", id ? "?id=" + id : "/bids");
   }
@@ -176,13 +181,19 @@ export default function Bids() {
                       Lock my meal
                     </Button>
                   )}
+                  {lock?.status === "payable" && fees > 0 && (
+                    <p>Previous cancellation fees · {money(fees)}</p>
+                  )}
                   {lock?.status === "payable" && (
                     <Button
                       disabled={action.busy}
                       onClick={() =>
                         action.run(async () => {
                           await api(
-                            "/campus-bids/offers/" + b.id + "/pay",
+                            "/campus-bids/offers/" +
+                              b.id +
+                              "/pay?accepted_fees=" +
+                              fees.toFixed(2),
                             "POST",
                           );
                           await refresh();
@@ -190,7 +201,7 @@ export default function Bids() {
                         })
                       }
                     >
-                      Mock pay {money(b.price * lock.quantity)}
+                      Mock pay {money(b.price * lock.quantity + fees)}
                     </Button>
                   )}
                   {lock &&

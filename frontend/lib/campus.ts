@@ -40,8 +40,14 @@ export interface Group {
   delivery_gate: string;
   status: string;
   joined: boolean;
+  members: number;
+  payment: string | null;
+  pay_until: string | null;
+  reason: string | null;
 }
 export interface Campus {
+  payment_minutes: number;
+  penalty: number;
   photos?: {
     item: string;
     alt: string;

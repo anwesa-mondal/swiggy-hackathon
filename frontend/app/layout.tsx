@@ -15,7 +15,13 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { CampusContext, request, type Api, type Campus } from "@/lib/campus";
+import {
+  CampusContext,
+  when,
+  request,
+  type Api,
+  type Campus,
+} from "@/lib/campus";
 export default function RootLayout({
   children,
 }: {
@@ -103,6 +109,32 @@ export default function RootLayout({
         .then(() => setError(""))
         .catch((e) => setError(e.message));
   }, [reload, token]);
+  // Keep checkout visible when a student leaves the cart to browse the menu.
+  // The cart page refreshes its own list more frequently.
+  const studentId = data?.account;
+  useEffect(() => {
+    if (!studentId || path === "/groups") return;
+    let active = true;
+    async function refreshGroups() {
+      try {
+        const groups = await api<Campus["groups"]>("/campus/groups");
+        if (active)
+          setData((current) =>
+            current && current.account === studentId
+              ? { ...current, groups }
+              : current,
+          );
+      } catch {
+        // Keep the last successful snapshot and retry on the next poll.
+      }
+    }
+    void refreshGroups();
+    const timer = setInterval(refreshGroups, 5000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [studentId, api, path]);
   async function resetPreview() {
     if (
       !confirm(
@@ -260,6 +292,28 @@ export default function RootLayout({
                 gatePicker: () => setPicker(true),
               }}
             >
+              {path !== "/groups" &&
+                data?.groups
+                  .filter(
+                    (g) =>
+                      g.payment === "pending" &&
+                      g.status === "locked" &&
+                      g.pay_until,
+                  )
+                  .map((g) => (
+                    <div
+                      key={g.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-orange-50 p-4"
+                      role="status"
+                    >
+                      <b>
+                        {g.name} · Pay your share by {when(g.pay_until!)}
+                      </b>
+                      <Button asChild>
+                        <Link href={"/groups?id=" + g.id}>View checkout</Link>
+                      </Button>
+                    </div>
+                  ))}
               {data || path === "/operator" ? (
                 <Suspense fallback={<p>Loading…</p>}>{children}</Suspense>
               ) : (
