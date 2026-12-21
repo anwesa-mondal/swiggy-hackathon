@@ -325,5 +325,105 @@
       "Manvi.kesharii",
       "CC BY-SA 4.0"
     ]
+  },
+  "swiggy_photos": {
+    "Peppy Paneer Pizza": [
+      "https://media-assets.swiggy.com/swiggy/image/upload/fl_lossy%2Cf_auto%2Cq_auto/FOOD_CATALOG/IMAGES/CMS/2025/7/22/5d638141-3d2d-495d-ad9d-9778e6d3db45_bc5886b8-4158-466a-9cb6-9c86e83e3d51.jpg",
+      "Domino’s Peppy Paneer Pizza",
+      "https://www.swiggy.com/city/shimla/dominos-pizza-mall-road-longwood-rest124435",
+      "Restaurant listing on Swiggy",
+      "Swiggy menu photograph"
+    ],
+    "Crispy Veg Burger": [
+      "https://media-assets.swiggy.com/swiggy/image/upload/fl_lossy%2Cf_auto%2Cq_auto%2Cw_300%2Ch_300%2Cc_fit/FOOD_CATALOG/IMAGES/CMS/2025/11/20/4389cb8d-93e5-4dd5-8013-73a927dd6b31_622133db-f6cc-4f88-ba37-118df0b143ce.jpg",
+      "Burger King Crispy Veg Burger",
+      "https://www.swiggy.com/city/ahmedabad/burger-king-cg-road-rest81814",
+      "Restaurant listing on Swiggy",
+      "Swiggy menu photograph"
+    ],
+    "Garlic Breadsticks": [
+      "https://media-assets.swiggy.com/swiggy/image/upload/fl_lossy%2Cf_auto%2Cq_auto%2Cw_300%2Ch_300%2Cc_fit/FOOD_CATALOG/IMAGES/CMS/2026/1/28/db7bf1bb-4fb7-42d0-a162-eee97239e1da_117d45d8-fd80-44f0-9ad9-d9f949d1a7ce.jpg",
+      "Representative photo: Domino’s Pizza Garlic Bread",
+      "https://www.swiggy.com/city/nagpur/dominos-pizza-dubey-nagar-hudkeshwar-road-rest697918",
+      "Restaurant listing on Swiggy",
+      "Swiggy menu photograph"
+    ],
+    "Farmhouse Pizza": [
+      "https://media-assets.swiggy.com/swiggy/image/upload/fl_lossy%2Cf_auto%2Cq_auto%2Cw_300%2Ch_300%2Cc_fit/FOOD_CATALOG/IMAGES/CMS/2026/2/23/68881f8f-70cc-4aeb-b1f5-c5fd1c0f43c0_72389da5-952e-4b97-8dd8-7f04bae78553.JPG",
+      "Representative photo: La Pino'z Paneer Pizza Showcase",
+      "https://www.swiggy.com/city/adoni/la-pinoz-pizza-bharpet-rest1158356",
+      "Restaurant listing on Swiggy",
+      "Swiggy menu photograph"
+    ],
+    "Steamed Veg Momos": [
+      "https://media-assets.swiggy.com/swiggy/image/upload/fl_lossy%2Cf_auto%2Cq_auto/FOOD_CATALOG/IMAGES/CMS/2024/4/19/d7707281-bddb-435d-9b83-c80a6a215e2b_7ddeebe1-cf61-4612-b6f7-3e0f6ddbb5fd.png",
+      "Representative photo: Steamed Momos on Bamboo Tray",
+      "https://www.swiggy.com/city/pune/wow-momo-meera-nagar-koregaon-park-rest213606",
+      "Restaurant listing on Swiggy",
+      "Swiggy menu photograph"
+    ],
+    "Veg Hakka Noodles": [
+      "https://media-assets.swiggy.com/swiggy/image/upload/fl_lossy%2Cf_auto%2Cq_auto%2Cw_240%2Ch_240/FOOD_CATALOG/IMAGES/CMS/2026/4/14/ebd40053-6cba-412d-83b2-03cc36a008f3_83eb6c38-0ba9-4e2d-bcc4-2b30b5b843c9.png",
+      "Veg Hakka Noodles from Wow China",
+      "https://www.swiggy.com/city/bangalore/veg-hakka-noodles-dish-restaurants",
+      "Restaurant listing on Swiggy",
+      "Swiggy menu photograph"
+    ],
+    "Veg Fried Rice": [
+      "https://media-assets.swiggy.com/swiggy/image/upload/fl_lossy%2Cf_auto%2Cq_auto%2Cw_300%2Ch_300%2Cc_fit/FOOD_CATALOG/IMAGES/CMS/2026/4/14/795c1277-87a7-40a2-a582-b73d7846fe2c_81bb8562-f44f-4cc7-acda-54d3dc4ffccc.png",
+      "Wow China Vegetable Fried Rice",
+      "https://www.swiggy.com/city/gurgaon/wow-china-sector-82a-felix-plaza-rest1353024",
+      "Restaurant listing on Swiggy",
+      "Swiggy menu photograph"
+    ],
+    "Veggie Supreme": [
+      "https://media-assets.swiggy.com/swiggy/image/upload/fl_lossy%2Cf_auto%2Cq_auto%2Cw_300%2Ch_300%2Cc_fit/FOOD_CATALOG/IMAGES/CMS/2026/1/5/497f5159-0ffd-4f0f-ba40-9411e04bf4c1_80ec6a1d-5289-4d2c-b143-74e57132937a.jpg",
+      "Veggie Supreme Pizza",
+      "https://www.swiggy.com/city/chikmagalur/pizza-hut-ashraya-arcade-km-road-rest1285669",
+      "Restaurant listing on Swiggy",
+      "Swiggy menu photograph"
+    ],
+    "Veggie Delite": [
+      "https://media-assets.swiggy.com/swiggy/image/upload/fl_lossy%2Cf_auto%2Cq_auto%2Cw_300%2Ch_300%2Cc_fit/FOOD_CATALOG/IMAGES/CMS/2025/7/21/b6f40823-f979-4642-8c4c-ac8f1f542faa_0a6be469-4dde-4ebe-856a-f8fee87ed209.jpg",
+      "Representative Subway vegetable sandwich · Aloo Patty",
+      "https://www.swiggy.com/city/mumbai/subway-mulund-goregaon-link-rd-runwal-green-rest1309106",
+      "Subway listing on Swiggy",
+      "Swiggy menu photograph"
+    ],
+    "Chicken Bucket": [
+      "https://media-assets.swiggy.com/swiggy/image/upload/fl_lossy%2Cf_auto%2Cq_auto%2Cw_300%2Ch_300%2Cc_fit/FOOD_CATALOG/IMAGES/CMS/2024/12/11/3f893abc-d141-4665-9826-7e2afa305865_e555da13-457f-436c-a567-1b0a54a0e51c.jpg",
+      "KFC Crispy Chicken Bucket",
+      "https://www.swiggy.com/city/mumbai/kfc-malad-west-rest16052",
+      "Restaurant listing on Swiggy",
+      "Swiggy menu photograph"
+    ],
+    "Chole Bhature": [
+      "https://media-assets.swiggy.com/swiggy/image/upload/fl_lossy%2Cf_auto%2Cq_auto%2Cw_300%2Ch_300%2Cc_fit/FOOD_CATALOG/IMAGES/CMS/2025/8/29/8821f846-ed20-42ae-88f0-dbddd13b2550_e438d9d5-ff1f-4134-b4db-0b3126f2957f.jpg_compressed",
+      "Haldiram’s Chole Bhature Delight",
+      "https://www.swiggy.com/city/bangalore/haldirams-restaurant-majestic-rest869710",
+      "Restaurant listing on Swiggy",
+      "Swiggy menu photograph"
+    ],
+    "Chocolate Waffle": [
+      "https://media-assets.swiggy.com/swiggy/image/upload/fl_lossy%2Cf_auto%2Cq_auto%2Cw_400/vn5mlfj6klpesvlfg8th",
+      "Representative photo: Belgian Waffle Co Chocolate-Filled Waffles",
+      "https://www.swiggy.com/city/mumbai/the-belgian-waffle-co-khar-bandra-west-rest34272",
+      "Restaurant listing on Swiggy",
+      "Swiggy menu photograph"
+    ],
+    "Chocolate Ice Cream Cake": [
+      "https://media-assets.swiggy.com/swiggy/image/upload/fl_lossy%2Cf_auto%2Cq_auto%2Cw_300%2Ch_300%2Cc_fit/FOOD_CATALOG/IMAGES/CMS/2025/5/1/18a260fb-8efa-4b69-9478-e41f3e4f6ed6_408e6d76-75c7-46bd-a7d7-90321bed8d87.jpg",
+      "Baskin Robbins Chocolate Ice Cream Cake",
+      "https://www.swiggy.com/city/bangalore/gourmet-ice-cream-cakes-by-baskin-robbins-millars-road-central-bangalore-rest369370",
+      "Restaurant listing on Swiggy",
+      "Swiggy menu photograph"
+    ],
+    "Eggless Chocolate Cake": [
+      "https://media-assets.swiggy.com/swiggy/image/upload/fl_lossy%2Cf_auto%2Cq_auto%2Cw_300%2Ch_300%2Cc_fit/FOOD_CATALOG/IMAGES/CMS/2025/1/14/344a21c9-6cb6-495e-b872-521660552011_9e6d196e-383d-4b07-8625-58f3c96f35f2.jpg",
+      "Representative photo: Double Chocolate Truffle Cake",
+      "https://www.swiggy.com/city/kolkata/modge-by-land-of-cakes-south-city-complex-south-kolkata-rest804979",
+      "Restaurant listing on Swiggy",
+      "Swiggy menu photograph"
+    ]
   }
 }
