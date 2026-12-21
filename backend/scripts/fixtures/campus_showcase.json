@@ -1,0 +1,215 @@
+{
+  "college": "IGDTUW",
+  "gates": [
+    "Main Gate",
+    "Krishna Hostel Gate",
+    "Kaveri Hostel Gate"
+  ],
+  "menus": {
+    "Wow! China": [
+      [
+        "Veg Hakka Noodles",
+        "Chinese",
+        119,
+        2,
+        "vegetarian",
+        [
+          "soy",
+          "wheat"
+        ]
+      ],
+      [
+        "Veg Fried Rice",
+        "Chinese",
+        139,
+        2,
+        "vegetarian",
+        [
+          "soy"
+        ]
+      ]
+    ],
+    "Dominoâ€™s Pizza": [
+      [
+        "Peppy Paneer Pizza",
+        "pizza",
+        239,
+        3,
+        "vegetarian",
+        [
+          "milk",
+          "wheat"
+        ]
+      ],
+      [
+        "Garlic Breadsticks",
+        "sides",
+        109,
+        2,
+        "vegetarian",
+        [
+          "milk",
+          "wheat"
+        ]
+      ]
+    ],
+    "La Pinoâ€™z Pizza": [
+      [
+        "Farmhouse Pizza",
+        "pizza",
+        219,
+        3,
+        "vegetarian",
+        [
+          "milk",
+          "wheat"
+        ]
+      ]
+    ],
+    "Burger King": [
+      [
+        "Crispy Veg Burger",
+        "burgers",
+        89,
+        1,
+        "vegetarian",
+        [
+          "wheat",
+          "soy"
+        ]
+      ]
+    ],
+    "Wow! Momo": [
+      [
+        "Steamed Veg Momos",
+        "Chinese",
+        129,
+        2,
+        "vegetarian",
+        [
+          "wheat",
+          "soy"
+        ]
+      ]
+    ],
+    "Pizza Hut": [
+      [
+        "Veggie Supreme",
+        "pizza",
+        269,
+        3,
+        "vegetarian",
+        [
+          "milk",
+          "wheat"
+        ]
+      ]
+    ],
+    "Subway": [
+      [
+        "Veggie Delite",
+        "sandwiches",
+        189,
+        1,
+        "vegetarian",
+        [
+          "wheat"
+        ]
+      ]
+    ],
+    "KFC": [
+      [
+        "Chicken Bucket",
+        "chicken",
+        399,
+        3,
+        "non-vegetarian",
+        [
+          "wheat"
+        ]
+      ]
+    ],
+    "Haldiramâ€™s": [
+      [
+        "Chole Bhature",
+        "north indian",
+        159,
+        1,
+        "vegetarian",
+        [
+          "wheat"
+        ]
+      ]
+    ],
+    "The Belgian Waffle Co.": [
+      [
+        "Chocolate Waffle",
+        "waffles",
+        179,
+        1,
+        "vegetarian",
+        [
+          "milk",
+          "wheat"
+        ]
+      ]
+    ],
+    "Baskin-Robbins": [
+      [
+        "Chocolate Ice Cream Cake",
+        "chocolate cake",
+        499,
+        6,
+        "vegetarian",
+        [
+          "milk",
+          "soy"
+        ]
+      ]
+    ],
+    "Campus Bakery": [
+      [
+        "Eggless Chocolate Cake",
+        "chocolate cake",
+        399,
+        6,
+        "vegetarian",
+        [
+          "milk",
+          "wheat"
+        ]
+      ]
+    ]
+  },
+  "photos": {
+    "Burger King": [
+      "whopper",
+      "Whopper at Burger King",
+      "Whopper.jpg",
+      "Tokfo / Ubcule",
+      "CC0 1.0"
+    ],
+    "Domino’s Pizza": [
+      "pizza",
+      "Pizza at Domino’s in India",
+      "Dominos_Pizza_in_India_(10673389023).jpg",
+      "Ameer Dawood",
+      "CC BY-SA 2.0"
+    ],
+    "KFC": [
+      "bucket",
+      "Chicken bucket at KFC, Noida",
+      "KFC_India_bucket,_2011.jpg",
+      "Kinshuk Sunil",
+      "CC BY-SA 2.0"
+    ],
+    "Wow! China": [
+      "noodles",
+      "Illustrative vegetable Hakka noodles",
+      "Veg_Hakka_Noodles.jpg",
+      "अम्बिका साव",
+      "CC BY-SA 4.0"
+    ]
+  },
+  "prompt": "Plan vegetarian Chinese, pizza and chocolate cake for six under â‚¹1,500 at Kaveri Hostel Gate."
+}
