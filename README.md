@@ -2,21 +2,21 @@
 
 A college food-ordering prototype that helps classmates reach restaurant minimums, negotiate group prices and plan meals within a budget. Students choose a pickup gate for their verified campus. Restaurants can see pooled demand and price meals by quantity.
 
-**[Watch the narrated demo · 2 min 19 sec](docs/media/swiggy-campus.mp4)** &nbsp; · &nbsp; [Download captions](docs/media/swiggy-campus.srt) &nbsp; · &nbsp; [Run locally](#run-the-showcase)
+**[Watch the narrated demo · 3 min 17 sec](docs/media/swiggy-campus.mp4)** &nbsp; · &nbsp; [Download captions](docs/media/swiggy-campus.srt) &nbsp; · &nbsp; [Run locally](#run-the-showcase)
 
 [![Swiggy Campus discovery screen with the three ordering options, cuisine picker and restaurant search](docs/media/discover.png)](docs/media/swiggy-campus.mp4)
 
 ## A day on campus
 
-The recording follows Aanya from lunch to a birthday dinner. Every screenshot below comes from the same browser run, using the Next.js frontend, FastAPI endpoints and an isolated PostgreSQL database. The demo uses simulated accounts, prices and payments. Restaurant photos come from Swiggy listings, with representative dishes identified in the [catalogue fixture](backend/scripts/fixtures/campus_showcase.json).
+The recording follows Aanya from lunch to a birthday dinner. Every screenshot below comes from the same browser run, using the Next.js frontend, FastAPI endpoints and an isolated PostgreSQL database. The demo uses simulated accounts, prices and payments. The shared basket, restaurant offers and first nine meals are seeded. The app processes the added item, tenth commitment and birthday request during filming. The video explains the bidding deadline and fulfilment process with graphics. Tracking is shown at confirmation. Restaurant photos come from Swiggy listings, with representative dishes identified in the [catalogue fixture](backend/scripts/fixtures/campus_showcase.json).
 
 | Time | Scene | What to watch |
 | --- | --- | --- |
 | 00:00 | Campus pickup | Aanya chooses Main Gate. Each shared order shows its own collection point. |
-| 00:25 | Shared carts | One addition takes the basket past the restaurant minimum. |
-| 00:48 | Campus Bids | A restaurant offers a lower price when ten meals are committed. |
-| 01:24 | Chat to Cart | Aanya budgets for five people, compares plans and adjusts quantities. |
-| 02:03 | Tracking | One checkout creates separate orders for two kitchens. |
+| 00:25 | Shared carts | Two classmates meet the minimum and split one delivery fee. |
+| 01:10 | Campus Bids | A restaurant offers a lower price when ten meals are committed. |
+| 02:22 | Chat to Cart | Aanya budgets for five people, compares plans and adjusts quantities. |
+| 03:01 | Tracking | One checkout creates separate orders for two kitchens. |
 
 ![Three paths from a shared cart, a campus meal request or a chat message to payment and tracking](docs/diagrams/ordering-flow.png)
 
@@ -24,13 +24,13 @@ The recording follows Aanya from lunch to a birthday dinner. Every screenshot be
 
 ### Lunch with classmates
 
-Two contributors have ₹218 of food in a Domino’s cart with a ₹300 minimum. Aanya adds ₹109 of garlic breadsticks. The new subtotal is **₹327**, so the creator can confirm the order. Each classmate sees their own contribution, fees and pickup location.
+Two contributors have ₹218 of food in a Domino’s cart with a ₹300 minimum. Aanya adds ₹109 of garlic breadsticks. The new subtotal is **₹327**, so the creator can confirm the order. They collect both parcels at Krishna Hostel Gate. The app splits the ₹60 delivery charge in proportion to food subtotals. Aanya pays ₹218 + ₹40, and her classmate pays ₹109 + ₹20. Compared with paying ₹60 per delivery twice, they save ₹60 together.
 
 ![Shared cart showing the reached minimum, individual contributions and group checkout](docs/media/shared-cart.png)
 
 ### A better price for the club
 
-Students pool requests by pickup gate, food preferences, budget and time. Restaurants can submit competing offers with capacity, deadlines and volume discounts. Aanya checks the cancellation terms and commits to the tenth meal. The quoted price falls from **₹119 to ₹99 per meal**, a ₹200 difference for the group. The final price freezes when bidding closes.
+Students pool requests by pickup gate, food preferences, budget and time. Restaurants can plan a single batch for one campus drop and compete for the bulk order. Each kitchen sets its own campus discount, meal threshold, capacity and deadline. In this demo one account has already committed to nine meals. Aanya checks the cancellation terms and commits to the tenth meal. The quoted price falls from **₹119 to ₹99 per meal**, a ₹200 difference for the group. The tenth commitment changes the quote in the recording. The final price freezes at closing, when the five-minute payment window begins.
 
 | Restaurant view | Student view |
 | --- | --- |
