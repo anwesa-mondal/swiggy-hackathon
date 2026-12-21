@@ -10,6 +10,9 @@ class Settings(BaseSettings):
     FRONTEND_ORIGIN: str = "http://localhost:5173"
 
     SUPABASE_URL: str
+    DATABASE_URL: str = ""
+    CART_SEARCH_LIMIT: int = 100000
+    CAMPUS_POLL_SECONDS: float = 2
     SUPABASE_PUBLISHABLE_KEY: str
 
     REDIS_URL: str = "redis://localhost:6379/0"
