@@ -1,4 +1,5 @@
 from uuid import UUID
+from pydantic import BaseModel
 
 from fastapi import APIRouter, Depends
 from app.dependencies import get_current_user
@@ -37,7 +38,9 @@ def discover(identity=Depends(student), db=DB):
         join public.restaurants r on r.id=g.restaurant_id where s.college=%s and
         ((g.status='open' and g.deadline>now()) or exists(select 1 from public.group_members m
         where m.group_order_id=g.id and m.student_id=%s)) order by g.deadline""",(account,cid,account)).fetchall()
-    return {"college":cid,"account":account,"gate":pref["gate"] if pref else None,"gates":gates,
+    photos=db.execute("""select f.* from campus.dish_photo f join public.menu_items m on m.id=f.item
+        join campus.coverage c on c.restaurant=m.restaurant_id where c.college=%s""",(cid,)).fetchall()
+    return {"college":cid,"account":account,"gate":pref["gate"] if pref else None,"gates":gates,"photos":photos,
             "restaurants":restaurants,"items":catalogue(db,cid),"groups":groups,
             "prompts":db.execute("select prompt,requirements from campus.prompts where college=%s",(cid,)).fetchall(),
             "orders":db.execute("""select o.id,o.session,o.bill,s.requirements->>'gate' gate from campus.orders o
@@ -56,3 +59,21 @@ def operator_offers(user=Depends(get_current_user),db=DB):
     return db.execute("""select b.*,p.college,p.cuisine,r.name from campus.bids b
         join campus.pools p on p.id=b.pool join campus.operators o on o.restaurant=b.restaurant
         join public.restaurants r on r.id=b.restaurant where o.account=%s order by b.deadline desc""",(user.id,)).fetchall()
+
+
+class NewGroup(BaseModel):
+    restaurant: UUID
+    gate: UUID
+
+
+@router.post("/groups")
+def new_group(body:NewGroup,identity=Depends(student),db=DB):
+    account,c=identity
+    gate=required(db.execute("""select gate_name from public.gates g join campus.coverage v on v.college=g.college_id
+        where g.id=%s and g.college_id=%s and v.restaurant=%s""",(body.gate,c["id"],body.restaurant)).fetchone())
+    session=db.execute("insert into campus.sessions(college,account) values (%s,%s) returning id",(c["id"],account)).fetchone()
+    group=db.execute("""insert into public.group_orders(creator_id,restaurant_id,delivery_gate,deadline)
+        values (%s,%s,%s,now()+interval '1 hour') returning id""",(account,body.restaurant,gate["gate_name"])).fetchone()
+    db.execute("insert into campus.shared values (%s,%s,%s,%s)",(group["id"],session["id"],body.restaurant,c["id"]))
+    db.execute("insert into public.group_members(group_order_id,student_id) values (%s,%s)",(group["id"],account))
+    return group

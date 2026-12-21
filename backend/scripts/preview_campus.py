@@ -11,10 +11,11 @@ import uvicorn
 from scripts.demo_campus import local_cluster
 
 
-def run(url,port):
+def run(url,port,browser_check=False):
     # Never run the preview identity overrides against the configured Supabase project.
     os.environ.update(DATABASE_URL=url,SUPABASE_URL="http://127.0.0.1:1",SUPABASE_PUBLISHABLE_KEY="local-preview")
-    from app.main import app
+    from fastapi import FastAPI
+    from app.api.v1.router import api_router
     from app.dependencies import get_access_token,get_current_user,get_user_db
     from app.services.campus_db import connection
     from scripts.seed_showcase import seed,preflight
@@ -22,6 +23,10 @@ def run(url,port):
     from scripts.campus_worker import tick
     from threading import Event,Thread
     from app.config import settings
+    settings.DATABASE_URL=url
+    settings.ADMIN_USER_IDS=""
+    app=FastAPI(title="Disposable campus preview")
+    app.include_router(api_router,prefix="/api/v1")
     identities={}
     with connection() as db:
         db.execute("""create role anon; create role authenticated; create schema auth;
@@ -31,12 +36,12 @@ def run(url,port):
             create publication supabase_realtime""")
         for path in sorted((Path(__file__).resolve().parents[1]/"supabase/migrations").glob("*.sql")):
             db.execute(path.read_text(encoding="utf-8"))
-        for name in ("Student","Friend","Restaurant"):
+        for name in ("Student","Friend","Restaurant","Guest student"):
             uid=uuid4()
             email=f"{uid}@showcase.example"
             db.execute("insert into auth.users values (%s,%s,now())",(uid,email))
             identities[secrets.token_urlsafe(32)]=(name,SimpleNamespace(id=uid,email=email,email_confirmed_at=True,app_metadata={},user_metadata={}))
-        seed(db,"showcase.example",*[u.id for _,u in identities.values()])
+        seed(db,"showcase.example",*[u.id for _,u in list(identities.values())[:3]])
         preflight(db)
     def current(token=Depends(get_access_token)):
         if token not in identities:
@@ -52,6 +57,14 @@ def run(url,port):
     def preview():
         return [{"label":label,"token":token} for token,(label,_) in identities.items()]
 
+    restart=Event()
+
+    @app.post("/api/v1/preview/reset")
+    def reset(user=Depends(current)):
+        restart.set()
+        server.should_exit=True
+        return {"resetting":True}
+
     stop=Event()
     def worker():
         while not stop.wait(settings.CAMPUS_POLL_SECONDS):
@@ -59,16 +72,37 @@ def run(url,port):
     thread=Thread(target=worker,daemon=True)
     thread.start()
     try:
-        uvicorn.run(app,host="127.0.0.1",port=port)
+        config=uvicorn.Config(app,host="127.0.0.1",port=port)
+        server=uvicorn.Server(config)
+        if browser_check:
+            import subprocess,time,shutil
+            frontend=Path(__file__).resolve().parents[2]/"frontend"
+            http=Thread(target=server.run)
+            http.start()
+            try:
+                for _ in range(150):
+                    if server.started: break
+                    time.sleep(.1)
+                subprocess.run([shutil.which("node"),"node_modules/@playwright/test/cli.js","test","--workers=1"],
+                    cwd=frontend,env={**os.environ,"PW_API_ORIGIN":f"http://127.0.0.1:{port}"},check=True)
+            finally:
+                server.should_exit=True
+                http.join()
+        else:
+            server.run()
     finally:
         stop.set()
         thread.join()
+    return restart.is_set()
 
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--pg-bin",type=Path,required=True)
     p.add_argument("--port",type=int,default=8000)
+    p.add_argument("--check-browser",action="store_true")
     args=p.parse_args()
-    with local_cluster(args.pg_bin) as url:
-        run(url,args.port)
+    while True:
+        with local_cluster(args.pg_bin) as url:
+            if not run(url,args.port,args.check_browser):
+                break

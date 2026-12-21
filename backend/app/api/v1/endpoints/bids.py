@@ -471,7 +471,7 @@ async def live(socket: WebSocket, after: int = 0):
         token = await asyncio.wait_for(socket.receive_text(), timeout=15)
 
         def batch():
-            user = get_current_user(token)
+            user = socket.app.dependency_overrides.get(get_current_user,get_current_user)(token)
             with connection() as db:
                 return events(after, student(user, db), db)
 

@@ -26,7 +26,7 @@ def seed(db,domain,buyer,friend,operator):
             on conflict(college_id,gate_name) do update set gate_name=excluded.gate_name returning id""",(COLLEGE,gate)).fetchone()["id"]
     items,restaurants={},{}
     for index,(name,menu) in enumerate(MENUS.items()):
-        minimum=300 if name=="Dominoâ€™s Pizza" else 0
+        minimum=300 if name=="Domino’s Pizza" else 0
         rid=db.execute("""insert into public.restaurants(name,location,minimum_order) values (%s,%s,%s)
             on conflict(name,location) do update set minimum_order=excluded.minimum_order returning id""",(name,COLLEGE,minimum)).fetchone()["id"]
         restaurants[name]=rid
@@ -39,10 +39,22 @@ def seed(db,domain,buyer,friend,operator):
             items[title]=mid
             db.execute("""insert into campus.food(item,tags,diet,allergens,servings,rating) values (%s,%s,%s,%s,%s,%s)
                 on conflict(item) do update set tags=excluded.tags,servings=excluded.servings""",(mid,[tag],diet,allergens,servings,4.1+index%6/10))
-        if name in PHOTOS:
-            slug,alt,filename,credit,license=PHOTOS[name]
+            photo=fixture["dish_photos"].get(title)
+            if photo:
+                image,alt,filename,credit,license=photo
+                db.execute("update campus.food set image=%s where item=%s",(image,mid))
+                db.execute("""insert into campus.dish_photo values (%s,%s,%s,%s,%s) on conflict(item)
+                    do update set alt=excluded.alt,source=excluded.source,credit=excluded.credit,license=excluded.license""",
+                    (mid,alt,filename if filename.startswith("https://") else "https://commons.wikimedia.org/wiki/File:"+filename,credit,license))
+        fallback=fixture["dish_photos"].get(menu[0][0])
+        if name in PHOTOS or fallback:
+            if name in PHOTOS:
+                slug,alt,filename,credit,license=PHOTOS[name]
+                image="/media/"+slug+".webp"
+            else:
+                image,alt,filename,credit,license=fallback
             db.execute("""insert into campus.photo values (%s,%s,%s,%s,%s,%s) on conflict(restaurant) do update set image=excluded.image""",
-                       (rid,"/media/"+slug+".webp",alt,"https://commons.wikimedia.org/wiki/File:"+filename,credit,license))
+                       (rid,image,alt,filename if filename.startswith("https://") else "https://commons.wikimedia.org/wiki/File:"+filename,credit,license))
     req={"people":6,"budget":1500,"diet":"vegetarian","gate":str(gates[GATES[2]]),
          "categories":[{"name":s,"portions_per_guest":q} for s,q in [("Chinese",0.5),("pizza",0.5),("chocolate cake",1)]]}
     db.execute("insert into campus.prompts values (%s,%s,%s) on conflict(college,prompt) do update set requirements=excluded.requirements",(COLLEGE,PROMPT,Jsonb(req)))
@@ -52,8 +64,8 @@ def seed(db,domain,buyer,friend,operator):
     start=clock+timedelta(hours=3)
     db.execute("insert into campus.sessions(id,college,account,requirements) values (%s,%s,%s,%s)",(key("session"),COLLEGE,buyer,Jsonb(req)))
     db.execute("insert into public.group_orders(id,creator_id,restaurant_id,delivery_gate,deadline) values (%s,%s,%s,%s,%s)",
-               (key("group"),buyer,restaurants["Dominoâ€™s Pizza"],GATES[1],clock+timedelta(hours=2)))
-    db.execute("insert into campus.shared values (%s,%s,%s,%s)",(key("group"),key("session"),restaurants["Dominoâ€™s Pizza"],COLLEGE))
+               (key("group"),buyer,restaurants["Domino’s Pizza"],GATES[1],clock+timedelta(hours=2)))
+    db.execute("insert into campus.shared values (%s,%s,%s,%s)",(key("group"),key("session"),restaurants["Domino’s Pizza"],COLLEGE))
     for uid in (buyer,friend):
         db.execute("insert into public.group_members(group_order_id,student_id) values (%s,%s)",(key("group"),uid))
         db.execute("insert into public.cart_items(group_order_id,student_id,menu_item_id,quantity) values (%s,%s,%s,1)",(key("group"),uid,items["Garlic Breadsticks"]))
