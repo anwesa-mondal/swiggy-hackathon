@@ -5,10 +5,10 @@
 From `backend`, install the backend dependencies with `uv sync`. Start the isolated API with PostgreSQL installed locally.
 
 ```powershell
-uv run python -m scripts.preview_campus --pg-bin "C:/Program Files/PostgreSQL/18/bin" --port 8094
+uv run python -m scripts.preview_campus --pg-bin "C:/Program Files/PostgreSQL/18/bin" --port 8095
 ```
 
-From `frontend`, set `CAMPUS_API_ORIGIN=http://127.0.0.1:8094` in `.env.local`, then run `npm ci` and `npm run dev`. Open [the frontend](http://127.0.0.1:3000). The preview uses a disposable PostgreSQL database and provides four local identities in the account menu. Reset demo scenarios there to restart timed offers.
+From `frontend`, set `CAMPUS_API_ORIGIN=http://127.0.0.1:8095` in `.env.local`, then run `npm ci` and `npm run dev`. Open [the frontend](http://127.0.0.1:3000). The preview uses a disposable PostgreSQL database and provides four local identities in the account menu. Reset demo scenarios there to restart timed offers.
 
 ## Demo walkthrough
 

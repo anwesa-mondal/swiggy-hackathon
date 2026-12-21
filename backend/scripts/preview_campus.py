@@ -18,7 +18,7 @@ def run(url,port,browser_check=False):
     from app.api.v1.router import api_router
     from app.dependencies import get_access_token,get_current_user,get_user_db
     from app.services.campus_db import connection
-    from scripts.seed_showcase import seed,preflight
+    from scripts import seed_showcase
     from scripts.preview_database import PreviewDatabase
     from scripts.campus_worker import tick
     from threading import Event,Thread
@@ -41,8 +41,8 @@ def run(url,port,browser_check=False):
             email=f"{uid}@showcase.example"
             db.execute("insert into auth.users values (%s,%s,now())",(uid,email))
             identities[secrets.token_urlsafe(32)]=(name,SimpleNamespace(id=uid,email=email,email_confirmed_at=True,app_metadata={},user_metadata={}))
-        seed(db,"showcase.example",*[u.id for _,u in list(identities.values())[:3]])
-        preflight(db)
+        seed_showcase.seed(db,"showcase.example",*[u.id for _,u in list(identities.values())[:3]])
+        seed_showcase.preflight(db)
     def current(token=Depends(get_access_token)):
         if token not in identities:
             raise HTTPException(401,"Preview identity expired")
@@ -106,3 +106,7 @@ if __name__=="__main__":
         with local_cluster(args.pg_bin) as url:
             if not run(url,args.port,args.check_browser):
                 break
+        # A reset reuses this interpreter. Pick up seed and fixture edits before reseeding.
+        from importlib import reload
+        from scripts import seed_showcase
+        reload(seed_showcase)
