@@ -1,11 +1,11 @@
-"""PostgREST query subset for legacy group services in the disposable demo cluster."""
+"""PostgREST query subset for legacy group services inside a single PostgreSQL transaction."""
 from types import SimpleNamespace
 import json
 from psycopg import sql
 from fastapi.encoders import jsonable_encoder
 
 
-class PreviewDatabase:
+class TransactionDatabase:
     def __init__(self,db):
         self.db=db
 

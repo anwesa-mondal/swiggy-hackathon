@@ -322,7 +322,7 @@ def invite(bid: UUID, identity=Student, db=DB):
 
 
 @router.post("/offers/{bid}/{action}")
-def act(bid: UUID, action: Literal["pay", "cancel"], identity=Student, db=DB):
+def act(bid: UUID, action: Literal["pay", "cancel"], identity=Student, db=DB, accepted_fees: Decimal = Decimal(0)):
     account, c = identity
     b = current_bid(db, bid, c)
     l = required(
@@ -336,17 +336,27 @@ def act(bid: UUID, action: Literal["pay", "cancel"], identity=Student, db=DB):
             return l
         if l["status"] != "payable":
             raise HTTPException(409, "Payment window unavailable")
+        fees = db.execute(
+            """select source,amount from campus.penalties where account=%s
+            and settled is null order by source for update""", (account,)
+        ).fetchall()
+        if sum(row["amount"] for row in fees) != accepted_fees:
+            raise HTTPException(409, "Review the changed cancellation fees")
+        db.execute(
+            "update campus.penalties set settled=%s where source=any(%s::uuid[])",
+            (l["id"], [row["source"] for row in fees]),
+        )
         status = "paid"
         db.execute(
             "insert into campus.meal_payments(commitment,amount,status) values (%s,%s,'paid')",
-            (l["id"], b["price"] * l["quantity"]),
+            (l["id"], b["price"] * l["quantity"] + accepted_fees),
         )
     else:
         if l["status"] not in ("locked", "waiting", "payable"):
             return l
         if l["status"] == "payable":
             db.execute(
-                "insert into campus.penalties values (%s,%s,%s,null) on conflict do nothing",
+                "insert into campus.penalties(source,account,amount,settled) values (%s,%s,%s,null) on conflict do nothing",
                 (l["id"], account, c["penalty"]),
             )
         status = "cancelled"

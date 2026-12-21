@@ -43,6 +43,10 @@ def penalize(db, bid, status):
 
 def cancel_bid(db, bid):
     db.execute(
+        """update campus.penalties set settled=null where settled in
+        (select id from campus.locks where bid=%s)""", (bid,)
+    )
+    db.execute(
         """update campus.meal_payments set status='refunded' where commitment in
                (select id from campus.locks where bid=%s)""",
         (bid,),

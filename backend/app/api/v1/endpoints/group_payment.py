@@ -1,5 +1,6 @@
 """Mock settlement for an individual student's existing GatePool contribution."""
 
+from app.services.timed_groups import lock_group, cancel, finish_if_paid
 from decimal import Decimal
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
@@ -13,13 +14,14 @@ DB = Depends(database, scope="function")
 
 @router.get("/{gid}/payment")
 def review(gid: UUID, identity=Depends(student), db=DB):
+    lock_group(db,gid)
     account, c = identity
     contribution = required(
         db.execute(
             """select ct.amount,ct.payment_status from public.contributions ct
         join public.group_orders g on g.id=ct.group_order_id join public.group_members m on m.group_order_id=g.id
         left join campus.shared s on s.id=g.id where ct.student_id=%s and m.student_id=ct.student_id
-        and g.id=%s and g.status in ('ordered','delivered') and (s.college is null or s.college=%s)
+        and g.id=%s and (g.status in ('ordered','delivered') or (g.status='locked' and s.pay_until>clock_timestamp())) and (s.college is null or s.college=%s)
         for update of ct""",
             (account, gid, c["id"]),
         ).fetchone()
@@ -51,6 +53,7 @@ class Payment(BaseModel):
 
 @router.post("/{gid}/payment")
 def pay(gid: UUID, data: Payment, identity=Depends(student), db=DB):
+    group = lock_group(db,gid)
     bill = review(gid, identity, db)
     if bill["paid"]:
         return bill
@@ -72,4 +75,18 @@ def pay(gid: UUID, data: Payment, identity=Depends(student), db=DB):
         "update public.contributions set payment_status='paid' where group_order_id=%s and student_id=%s",
         (gid, account),
     )
+    finish_if_paid(db,group)
     return {"paid": True, "receipt": receipt}
+
+
+@router.post("/{gid}/withdraw")
+def withdraw(gid: UUID, identity=Depends(student), db=DB):
+    group = required(lock_group(db,gid))
+    account, college = identity
+    required(db.execute("""select 1 from campus.shared s join public.contributions c
+        on c.group_order_id=s.id where s.id=%s and s.college=%s and c.student_id=%s
+        and c.payment_status='pending'""",(gid,college["id"],account)).fetchone())
+    if group["status"] != "locked" or group["overdue"]:
+        raise HTTPException(409,"Checkout is not open")
+    cancel(db,group,"A student backed out",account)
+    return {"penalty":group["penalty"]}

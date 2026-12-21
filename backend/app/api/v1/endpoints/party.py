@@ -235,6 +235,16 @@ def checkout(sid: UUID, data: Payment, identity=Student, db=DB):
         )
     if not data.success:
         return {"status": "payment_failed"}
+    shared = db.execute("""select g.id,g.status from campus.shared s join public.group_orders g
+        on g.id=s.id where s.session=%s order by g.id for update of g""",(sid,)).fetchall()
+    for cart in shared:
+        if cart["status"] == "cancelled":
+            continue
+        if cart["status"] != "open" or db.execute("""select 1 from public.group_members
+            where group_order_id=%s and student_id<>%s""",(cart["id"],identity[0])).fetchone():
+            raise HTTPException(409,"Finish checkout in your shared carts")
+        db.execute("update public.group_orders set status='cancelled' where id=%s",(cart["id"],))
+        db.execute("update campus.shared set reason='Paid in Chat to Cart' where id=%s",(cart["id"],))
     order = db.execute(
         "insert into campus.orders(account,session,bill) values (%s,%s,%s) returning *",
         (identity[0], sid, jsonbill(bill)),
@@ -269,6 +279,8 @@ class Share(BaseModel):
 @router.post("/sessions/{sid}/share")
 def share(sid: UUID, data: Share, identity=Student, db=DB):
     s = session(db, sid, identity)
+    if db.execute("select 1 from campus.orders where session=%s",(sid,)).fetchone():
+        raise HTTPException(409,"Already ordered")
     if data.deadline <= datetime.now(timezone.utc):
         raise HTTPException(422, "Deadline must be in the future")
     gate = required(

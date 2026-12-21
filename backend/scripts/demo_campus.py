@@ -272,6 +272,69 @@ def demo(url):
     )
 
 
+    # Move the database deadlines instead of sleeping through each window.
+    from app.dependencies import get_user_db
+    from app.services.transaction_database import TransactionDatabase
+
+    def local_tables():
+        with connection() as db:
+            yield TransactionDatabase(db)
+
+    app.dependency_overrides[get_user_db] = local_tables
+    with connection() as db:
+        item = db.execute("select id from public.menu_items where restaurant_id=%s limit 1",
+                          (resto,)).fetchone()["id"]
+        fee = db.execute("select penalty from campus.colleges where id='demo'").fetchone()["penalty"]
+
+    def timed_cart():
+        login(student, "demo.example")
+        gid = api("POST","campus/groups",json={
+            "restaurant":str(resto),"gate":str(gate),"minutes":1})["id"]
+        login(outsider,"other.example")
+        assert not any(g["id"] == gid for g in api("GET","campus/groups"))
+        login(operator,"demo.example")
+        assert any(g["id"] == gid and not g["joined"] for g in api("GET","campus/groups"))
+        api("POST",f"groups/{gid}/join")
+        for uid in (operator,student):
+            login(uid,"demo.example")
+            api("POST","cart/items",json={"group_order_id":gid,"menu_item_id":str(item),"quantity":1})
+        assert not client.post(f"/api/v1/groups/{gid}/checkout").is_success
+        with connection() as db:
+            db.execute("update public.group_orders set deadline=now() where id=%s",(gid,))
+        tick()
+        tick()
+        return f"groups/{gid}"
+
+    def pay_share(path, expected):
+        bill = api("GET",path+"/payment")
+        assert sum(f["amount"] for f in bill["fees"]) == expected
+        payload = {"accepted_total":bill["total"],"success":True}
+        receipt = api("POST",path+"/payment",json=payload)
+        assert api("POST",path+"/payment",json=payload) == receipt
+
+    path = timed_cart()
+    pay_share(path,0)
+    login(operator,"demo.example")
+    assert api("POST",path+"/withdraw")["penalty"] == fee
+    assert not client.post("/api/v1/"+path+"/withdraw").is_success
+    login(student,"demo.example")
+    assert next(g for g in api("GET","campus/groups") if path.endswith(g["id"]))["payment"] == "refunded"
+    path = timed_cart()
+    pay_share(path,0)
+    login(operator,"demo.example")
+    pay_share(path,fee)
+    assert api("GET",path+"/delivery")["id"]
+    path = timed_cart()
+    with connection() as db:
+        db.execute("update campus.shared set pay_until=now() where id=%s",(path.split("/")[1],))
+    tick()
+    tick()
+    with connection() as db:
+        assert db.execute("""select count(*) n from campus.penalties
+            where contribution is not null and settled is null""").fetchone()["n"] == 2
+    print("Timed carts: campus visibility, automatic checkout, withdrawal, refund, fee recovery and timeout passed.")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(

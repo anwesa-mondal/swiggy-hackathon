@@ -19,7 +19,7 @@ def run(url,port,browser_check=False):
     from app.dependencies import get_access_token,get_current_user,get_user_db
     from app.services.campus_db import connection
     from scripts import seed_showcase
-    from scripts.preview_database import PreviewDatabase
+    from app.services.transaction_database import TransactionDatabase
     from scripts.campus_worker import tick
     from threading import Event,Thread
     from app.config import settings
@@ -49,7 +49,7 @@ def run(url,port,browser_check=False):
         return identities[token][1]
     def local_db():
         with connection() as db:
-            yield PreviewDatabase(db)
+            yield TransactionDatabase(db)
     app.dependency_overrides[get_current_user]=current
     app.dependency_overrides[get_user_db]=local_db
 
