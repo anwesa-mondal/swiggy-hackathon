@@ -9,7 +9,7 @@ from pathlib import Path
 import json
 
 fixture=json.loads(Path(__file__).with_name("fixtures").joinpath("campus_showcase.json").read_text(encoding="utf-8"))
-COLLEGE,GATES,MENUS,PHOTOS,PROMPT=(fixture[k] for k in ("college","gates","menus","photos","prompt"))
+COLLEGE,GATES,MENUS,PROMPT=(fixture[k] for k in ("college","gates","menus","prompt"))
 
 def key(label):
     return uuid5(NAMESPACE_URL,f"gatepool/{COLLEGE}/demo/{label}")
@@ -25,7 +25,7 @@ def seed(db,domain,buyer,friend,operator):
         gates[gate]=db.execute("""insert into public.gates(college_id,gate_name) values (%s,%s)
             on conflict(college_id,gate_name) do update set gate_name=excluded.gate_name returning id""",(COLLEGE,gate)).fetchone()["id"]
     items,restaurants={},{}
-    listing_photos = fixture.get("swiggy_photos", {})
+    listing_photos = fixture["swiggy_photos"]
     for index,(name,menu) in enumerate(MENUS.items()):
         minimum=300 if name=="Domino’s Pizza" else 0
         rid=db.execute("""insert into public.restaurants(name,location,minimum_order) values (%s,%s,%s)
@@ -40,25 +40,18 @@ def seed(db,domain,buyer,friend,operator):
             items[title]=mid
             db.execute("""insert into campus.food(item,tags,diet,allergens,servings,rating) values (%s,%s,%s,%s,%s,%s)
                 on conflict(item) do update set tags=excluded.tags,servings=excluded.servings""",(mid,[tag],diet,allergens,servings,4.1+index%6/10))
-            photo=listing_photos.get(title) or fixture["dish_photos"].get(title)
+            photo=listing_photos.get(title)
             if photo:
-                image,alt,filename,credit,license=photo
+                image,alt,source,credit,license=photo
                 db.execute("update campus.food set image=%s where item=%s",(image,mid))
                 db.execute("""insert into campus.dish_photo values (%s,%s,%s,%s,%s) on conflict(item)
                     do update set alt=excluded.alt,source=excluded.source,credit=excluded.credit,license=excluded.license""",
-                    (mid,alt,filename if filename.startswith("https://") else "https://commons.wikimedia.org/wiki/File:"+filename,credit,license))
+                    (mid,alt,source,credit,license))
         listing=listing_photos.get(menu[0][0])
-        fallback=fixture["dish_photos"].get(menu[0][0])
-        if listing or name in PHOTOS or fallback:
-            if listing:
-                image,alt,filename,credit,license=listing
-            elif name in PHOTOS:
-                slug,alt,filename,credit,license=PHOTOS[name]
-                image="/media/"+slug+".webp"
-            else:
-                image,alt,filename,credit,license=fallback
+        if listing:
+            image,alt,source,credit,license=listing
             db.execute("""insert into campus.photo values (%s,%s,%s,%s,%s,%s) on conflict(restaurant) do update set image=excluded.image, alt=excluded.alt, source=excluded.source, credit=excluded.credit, license=excluded.license""",
-                       (rid,image,alt,filename if filename.startswith("https://") else "https://commons.wikimedia.org/wiki/File:"+filename,credit,license))
+                       (rid,image,alt,source,credit,license))
     req={"people":6,"budget":1500,"diet":"vegetarian","gate":str(gates[GATES[2]]),
          "categories":[{"name":s,"portions_per_guest":q} for s,q in [("Chinese",0.5),("pizza",1),("chocolate cake",1)]]}
     db.execute("insert into campus.prompts values (%s,%s,%s) on conflict(college,prompt) do update set requirements=excluded.requirements",(COLLEGE,PROMPT,Jsonb(req)))

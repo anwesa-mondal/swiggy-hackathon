@@ -28,4 +28,4 @@ For college Google sign-in, configure the Google web OAuth client in Supabase, r
 
 ## Media
 
-The primary photos for all fourteen seeded dishes come from Swiggy restaurant listings. Each record links to its listing and identifies representative photography. The fixture also retains credited alternative images. The Swiggy mark is from Simple Icons.
+The primary photos for all fourteen seeded dishes come from Swiggy restaurant listings. Each record links to its listing and identifies representative photography. The Swiggy mark is from Simple Icons.
