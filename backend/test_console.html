@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GatePool API Test Console</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a2d;
+      --panel2: #172239;
+      --text: #e8eefc;
+      --muted: #9eacc8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+      --red: #f87171;
+      --line: #293650;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    }
+    .wrap { max-width: 1200px; margin: auto; padding: 24px 18px 64px; }
+    h1 { margin: 0 0 6px; font-size: 26px; }
+    h2 { margin: 0 0 12px; font-size: 16px; color: var(--accent); }
+    p.muted { margin: 0 0 16px; color: var(--muted); }
+    .notice {
+      background: #102238;
+      border-left: 3px solid var(--accent);
+      padding: 10px 14px;
+      border-radius: 0 8px 8px 0;
+      margin-bottom: 18px;
+      font-size: 13px;
+      color: #dbeafe;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .field { flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 4px; }
+    label { font-size: 12px; color: var(--muted); }
+    input, textarea {
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font: inherit;
+      width: 100%;
+    }
+    button {
+      background: #2563eb;
+      color: #fff;
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    button:hover { background: #1d4ed8; }
+    button.secondary { background: #25334d; }
+    button.secondary:hover { background: #334566; }
+    button.danger { background: #991b1b; }
+    button.danger:hover { background: #b91c1c; }
+    .resp-panel { position: sticky; top: 16px; }
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    .badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 12px;
+      background: #25334d;
+    }
+    .badge.ok { background: #14532d; color: var(--green); }
+    .badge.err { background: #7f1d1d; color: var(--red); }
+    pre {
+      margin: 0;
+      background: #070b14;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+      max-height: 70vh;
+      font: 12.5px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+      color: #dbeafe;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>GatePool API Test Console</h1>
+    <p class="muted">Interactive test bench for all GatePool FastAPI endpoints.</p>
+
+    <div class="notice">
+      <strong>CORS Tip:</strong> Your backend allows <code>http://localhost:5173</code>. Serve this file from <code>backend/</code> with
+      <code>.venv\Scripts\python.exe -m http.server 5173</code> and open
+      <code>http://localhost:5173/test_console.html</code>.
+    </div>
+
+    <div class="grid">
+      <div>
+        <!-- Config & Auth -->
+        <div class="card">
+          <h2>1. Connection & Auth</h2>
+          <div class="row">
+            <div class="field">
+              <label>Backend Base URL</label>
+              <input id="baseUrl" value="http://127.0.0.1:8000" />
+            </div>
+            <div class="field">
+              <label>Supabase URL (for quick login)</label>
+              <input id="sbUrl" value="https://tomyicsqzedaxgxkogui.supabase.co" />
+            </div>
+          </div>
+          <div class="row">
+            <div class="field">
+              <label>Supabase Publishable Key</label>
+              <input id="sbKey" placeholder="sb_publishable_..." />
+            </div>
+          </div>
+          <div class="row">
+            <div class="field">
+              <label>Email</label>
+              <input id="authEmail" placeholder="student@college.edu" />
+            </div>
+            <div class="field">
+              <label>Password</label>
+              <input id="authPass" type="password" placeholder="••••••••" />
+            </div>
+          </div>
+          <div class="row">
+            <button class="secondary" onclick="supabaseAuth('signup')">Sign Up (Supabase)</button>
+            <button onclick="supabaseAuth('token')">Sign In &amp; Fill Token</button>
+            <button class="secondary" onclick="callApi('GET', '/health', null, false)">GET /health</button>
+          </div>
+          <div class="field">
+            <label>Bearer Access Token</label>
+            <textarea id="token" rows="2" placeholder="Paste Supabase access_token or click Sign In above"></textarea>
+          </div>
+        </div>
+
+        <!-- Catalogue -->
+        <div class="card">
+          <h2>2. Gates, Restaurants &amp; Menu (Public)</h2>
+          <div class="row">
+            <div class="field">
+              <label>College ID (optional filter)</label>
+              <input id="collegeFilter" placeholder="campus-01" />
+            </div>
+            <div class="field">
+              <label>Restaurant ID</label>
+              <input id="restaurantId" placeholder="UUID from GET /restaurants" />
+            </div>
+          </div>
+          <div class="row">
+            <button class="secondary" onclick="getGates()">GET /gates</button>
+            <button class="secondary" onclick="callApi('GET', '/api/v1/restaurants', null, false)">GET /restaurants</button>
+            <button onclick="getMenu()">GET /restaurants/{id}/menu</button>
+          </div>
+        </div>
+
+        <!-- Student Profile -->
+        <div class="card">
+          <h2>3. Student Profile (Auth)</h2>
+          <div class="row">
+            <div class="field"><label>Name</label><input id="stuName" value="Anwesa" /></div>
+            <div class="field"><label>College ID</label><input id="stuCollege" value="campus-01" /></div>
+            <div class="field"><label>Hostel</label><input id="stuHostel" value="Hostel 1" /></div>
+          </div>
+          <div class="row">
+            <button class="secondary" onclick="callApi('GET', '/api/v1/students/me')">GET /students/me</button>
+            <button onclick="upsertStudent()">PUT /students/me</button>
+          </div>
+        </div>
+
+        <!-- Groups & Billing -->
+        <div class="card">
+          <h2>4. Groups, Joining, Summary &amp; Checkout (Auth)</h2>
+          <div class="row">
+            <div class="field"><label>Delivery Gate</label><input id="grpGate" value="Main Gate" /></div>
+            <div class="field"><label>Deadline (ISO)</label><input id="grpDeadline" value="2026-12-20T23:30:00Z" /></div>
+            <div class="field"><label>Group ID</label><input id="groupId" placeholder="UUID" /></div>
+          </div>
+          <div class="row">
+            <button onclick="createGroup()">POST /groups</button>
+            <button class="secondary" onclick="callApi('GET', '/api/v1/groups')">GET /groups</button>
+            <button class="secondary" onclick="groupAction('GET', '')">GET /groups/{id}</button>
+            <button onclick="groupAction('POST', '/join')">POST /join</button>
+            <button class="secondary" onclick="groupAction('GET', '/summary')">GET /summary</button>
+            <button onclick="groupAction('POST', '/checkout')">POST /checkout</button>
+          </div>
+        </div>
+
+        <!-- Shared Cart -->
+        <div class="card">
+          <h2>5. Shared Cart (Auth)</h2>
+          <div class="row">
+            <div class="field"><label>Menu Item ID</label><input id="menuItemId" placeholder="UUID from menu" /></div>
+            <div class="field"><label>Quantity</label><input id="cartQty" type="number" value="1" min="1" max="20" /></div>
+            <div class="field"><label>Cart Item ID (for PATCH/DELETE)</label><input id="cartItemId" placeholder="UUID" /></div>
+          </div>
+          <div class="row">
+            <button onclick="addCartItem()">POST /cart/items</button>
+            <button class="secondary" onclick="listCart()">GET /cart/{group_id}</button>
+            <button class="secondary" onclick="updateCartItem()">PATCH /cart/items/{id}</button>
+            <button class="danger" onclick="deleteCartItem()">DELETE /cart/items/{id}</button>
+          </div>
+        </div>
+
+        <!-- AI Recommendations -->
+        <div class="card">
+          <h2>6. Gemini + LangGraph Recommendations (Auth)</h2>
+          <div class="row">
+            <div class="field"><label>Prompt / Request</label><input id="recPrompt" value="Recommend vegetarian dinner under Rs 250" /></div>
+            <div class="field"><label>Budget (optional)</label><input id="recBudget" type="number" value="250" /></div>
+            <div class="field"><label>Group Size</label><input id="recSize" type="number" value="2" /></div>
+          </div>
+          <div class="row">
+            <button onclick="getRecommendations()">POST /recommendations</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Response Viewer -->
+      <div class="card resp-panel">
+        <h2>Response</h2>
+        <div class="status-bar">
+          <span id="reqLabel">Ready</span>
+          <span>
+            <span id="statusBadge" class="badge">—</span>
+            <span id="timeLabel" style="margin-left: 8px; color: var(--muted);">0 ms</span>
+          </span>
+        </div>
+        <pre id="output">{ "hint": "Click any endpoint button to inspect the response." }</pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    function showResult(label, status, elapsedMs, data) {
+      $("reqLabel").textContent = label;
+      const badge = $("statusBadge");
+      badge.textContent = status;
+      badge.className = "badge " + (status >= 200 && status < 300 ? "ok" : "err");
+      $("timeLabel").textContent = `${elapsedMs} ms`;
+      $("output").textContent = typeof data === "string" ? data : JSON.stringify(data, null, 2);
+    }
+
+    async function callApi(method, path, body = null, useAuth = true) {
+      const base = $("baseUrl").value.replace(/\/$/, "");
+      const headers = {};
+      if (body !== null) headers["Content-Type"] = "application/json";
+      if (useAuth) {
+        const tok = $("token").value.trim();
+        if (tok) headers["Authorization"] = `Bearer ${tok}`;
+      }
+
+      const t0 = performance.now();
+      try {
+        const res = await fetch(base + path, {
+          method,
+          headers,
+          body: body !== null ? JSON.stringify(body) : undefined,
+        });
+        const elapsed = Math.round(performance.now() - t0);
+        const text = await res.text();
+        let parsed = text;
+        try { parsed = text ? JSON.parse(text) : { status: res.status }; } catch {}
+        showResult(`${method} ${path}`, res.status, elapsed, parsed);
+
+        // Auto-populate helpful IDs
+        if (res.ok && parsed && typeof parsed === "object") {
+          if (path === "/api/v1/restaurants" && Array.isArray(parsed) && parsed[0]?.id && !$("restaurantId").value) {
+            $("restaurantId").value = parsed[0].id;
+          }
+          if (path.endsWith("/menu") && Array.isArray(parsed) && parsed[0]?.id && !$("menuItemId").value) {
+            $("menuItemId").value = parsed[0].id;
+          }
+          if (path === "/api/v1/groups" && method === "POST" && parsed.id) {
+            $("groupId").value = parsed.id;
+          }
+          if (path === "/api/v1/cart/items" && method === "POST" && parsed.id) {
+            $("cartItemId").value = parsed.id;
+          }
+        }
+      } catch (err) {
+        showResult(`${method} ${path}`, 0, Math.round(performance.now() - t0), String(err));
+      }
+    }
+
+    async function supabaseAuth(mode) {
+      const sbUrl = $("sbUrl").value.replace(/\/$/, "");
+      const sbKey = $("sbKey").value.trim();
+      const email = $("authEmail").value.trim();
+      const password = $("authPass").value;
+      const endpoint = mode === "signup"
+        ? `${sbUrl}/auth/v1/signup`
+        : `${sbUrl}/auth/v1/token?grant_type=password`;
+
+      const t0 = performance.now();
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "apikey": sbKey },
+          body: JSON.stringify({ email, password }),
+        });
+        const data = await res.json();
+        showResult(`Supabase ${mode}`, res.status, Math.round(performance.now() - t0), data);
+        if (data.access_token) $("token").value = data.access_token;
+      } catch (err) {
+        showResult(`Supabase ${mode}`, 0, Math.round(performance.now() - t0), String(err));
+      }
+    }
+
+    function getGates() {
+      const c = $("collegeFilter").value.trim();
+      callApi("GET", c ? `/api/v1/gates?college_id=${encodeURIComponent(c)}` : "/api/v1/gates", null, false);
+    }
+
+    function getMenu() {
+      const id = $("restaurantId").value.trim();
+      callApi("GET", `/api/v1/restaurants/${encodeURIComponent(id)}/menu`, null, false);
+    }
+
+    function upsertStudent() {
+      callApi("PUT", "/api/v1/students/me", {
+        name: $("stuName").value,
+        college_id: $("stuCollege").value,
+        hostel: $("stuHostel").value || null,
+      });
+    }
+
+    function createGroup() {
+      callApi("POST", "/api/v1/groups", {
+        restaurant_id: $("restaurantId").value.trim(),
+        delivery_gate: $("grpGate").value,
+        deadline: $("grpDeadline").value,
+      });
+    }
+
+    function groupAction(method, suffix) {
+      const id = $("groupId").value.trim();
+      callApi(method, `/api/v1/groups/${encodeURIComponent(id)}${suffix}`);
+    }
+
+    function addCartItem() {
+      callApi("POST", "/api/v1/cart/items", {
+        group_order_id: $("groupId").value.trim(),
+        menu_item_id: $("menuItemId").value.trim(),
+        quantity: Number($("cartQty").value),
+      });
+    }
+
+    function listCart() {
+      const id = $("groupId").value.trim();
+      callApi("GET", `/api/v1/cart/${encodeURIComponent(id)}`);
+    }
+
+    function updateCartItem() {
+      const id = $("cartItemId").value.trim();
+      callApi("PATCH", `/api/v1/cart/items/${encodeURIComponent(id)}`, {
+        quantity: Number($("cartQty").value),
+      });
+    }
+
+    function deleteCartItem() {
+      const id = $("cartItemId").value.trim();
+      callApi("DELETE", `/api/v1/cart/items/${encodeURIComponent(id)}`);
+    }
+
+    function getRecommendations() {
+      callApi("POST", "/api/v1/recommendations", {
+        restaurant_id: $("restaurantId").value.trim(),
+        request: $("recPrompt").value,
+        budget: $("recBudget").value ? Number($("recBudget").value) : null,
+        group_size: $("recSize").value ? Number($("recSize").value) : 1,
+      });
+    }
+  </script>
+</body>
+</html>

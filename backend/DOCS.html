@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GatePool Backend — Documentation</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a2d;
+      --panel2: #172239;
+      --text: #e8eefc;
+      --muted: #9eacc8;
+      --accent: #7dd3fc;
+      --green: #86efac;
+      --amber: #fbbf24;
+      --purple: #c4b5fd;
+      --red: #fca5a5;
+      --line: #293650;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.65 Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
+    }
+    .wrap { max-width: 1120px; margin: auto; padding: 32px 22px 80px; }
+    .hero {
+      padding: 32px;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: linear-gradient(135deg, #172743, #10182a 65%);
+      margin-bottom: 24px;
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      font-size: 12px;
+    }
+    h1 { font-size: clamp(28px, 4.5vw, 42px); line-height: 1.15; margin: 10px 0; }
+    h2 { font-size: 22px; margin: 30px 0 12px; }
+    h3 { font-size: 17px; margin: 18px 0 8px; color: var(--accent); }
+    p, .muted { color: var(--muted); }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 20px;
+      margin: 16px 0;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .tile {
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      padding: 15px;
+      border-radius: 12px;
+    }
+    .tile p { margin: 6px 0 0; font-size: 13.5px; }
+    pre {
+      overflow: auto;
+      background: #080d18;
+      border: 1px solid #26334c;
+      border-radius: 10px;
+      padding: 14px 16px;
+      color: #dbeafe;
+      font: 13px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
+      white-space: pre;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.92em;
+      color: #bae6fd;
+    }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; }
+    th, td {
+      text-align: left;
+      padding: 10px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+      font-size: 14px;
+    }
+    th { color: var(--accent); }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    .get { background: #123b37; color: var(--green); }
+    .post { background: #1e3a8a; color: #93c5fd; }
+    .put { background: #4c1d95; color: var(--purple); }
+    .patch { background: #451a03; color: var(--amber); }
+    .del { background: #7f1d1d; color: var(--red); }
+    .auth { background: #25334d; color: #e2e8f0; }
+    .pub { background: #14532d; color: var(--green); }
+    .callout {
+      border-left: 3px solid var(--accent);
+      padding: 12px 16px;
+      background: #102238;
+      border-radius: 0 10px 10px 0;
+      color: #dcecff;
+      margin: 14px 0;
+    }
+    a { color: var(--accent); }
+    @media (max-width: 600px) {
+      .wrap { padding: 16px 12px 50px; }
+      .hero { padding: 22px; }
+      th, td { padding: 8px; font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div class="eyebrow">Swiggy GatePool · Backend Reference</div>
+      <h1>GatePool Backend Documentation</h1>
+      <p>Modular-monolith FastAPI backend for campus group ordering: Supabase PostgreSQL + Auth + RLS + Realtime, Redis menu caching, Google Gemini + LangGraph recommendations, and an MCP server.</p>
+    </header>
+
+    <section>
+      <h2>1. Architecture Overview</h2>
+      <div class="grid">
+        <div class="tile">
+          <strong>FastAPI + Pydantic</strong>
+          <p>Routes in <code>app/api/v1/endpoints/</code> handle HTTP &amp; validation; services in <code>app/services/</code> own business rules.</p>
+        </div>
+        <div class="tile">
+          <strong>Supabase Auth + RLS</strong>
+          <p>Validates Bearer JWTs in <code>dependencies.py</code> and forwards them per request via <code>get_authenticated_supabase(token)</code>.</p>
+        </div>
+        <div class="tile">
+          <strong>Redis Cache</strong>
+          <p>Caches restaurant menus (<code>menu:{restaurant_id}</code>, 300s TTL) with graceful fallback when Redis is offline.</p>
+        </div>
+        <div class="tile">
+          <strong>Gemini + LangGraph</strong>
+          <p>4-node graph (<code>parse_request → retrieve_menu → rank_options → format_result</code>) for advisory food picks.</p>
+        </div>
+        <div class="tile">
+          <strong>FastMCP Server</strong>
+          <p>Exposes scoped read &amp; recommendation tools in <code>app/mcp/server.py</code> without touching cart or checkout.</p>
+        </div>
+        <div class="tile">
+          <strong>Docker Compose</strong>
+          <p>Hot-reloading API container (<code>./app:/app/app</code>) paired with <code>redis:7-alpine</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>2. Directory Layout</h2>
+      <div class="card">
+<pre><code>backend/
+├── app/
+│   ├── main.py                         # FastAPI app, CORS, lifespan (Redis ping), /health
+│   ├── config.py                       # Pydantic Settings loaded from .env
+│   ├── dependencies.py                 # get_access_token, get_current_user, get_user_db
+│   ├── api/v1/
+│   │   ├── router.py                   # Mounts students, gates, restaurants, groups, cart, recommendations, delivery-persons, deliveries, notifications
+│   │   └── endpoints/                  # Route handlers
+│   ├── schemas/                        # Pydantic models (incl. delivery, delivery_person, notification)
+│   ├── services/                       # Business logic (group, cart, delivery*, parcel, charge, notification)
+│   ├── integrations/                   # supabase.py (anon + JWT clients) &amp; redis.py
+│   ├── agents/                         # LangGraph state, nodes, tools, prompts, compiled graph
+│   ├── mcp/server.py                   # FastMCP server
+│   └── core/exceptions.py              # NotFoundError, ForbiddenError, ValidationError
+├── supabase/migrations/                # Ordered SQL migrations &amp; seed data
+├── scripts/migrate.py                  # Python migration runner (_migrations tracking table)
+├── tests/                              # Pytest suite (test_health.py, test_api.py, test_delivery.py — 12 tests)
+├── Dockerfile &amp; docker-compose.yml     # Containerized API + Redis
+├── DOCS.md &amp; DOCS.html                 # Documentation
+├── test_gatepool.py                    # Live end-to-end API smoke test script
+└── test_console.html                   # Interactive browser API tester</code></pre>
+      </div>
+    </section>
+
+    <section>
+      <h2>3. Environment Variables (<code>.env</code>)</h2>
+      <div class="card">
+        <table>
+          <thead>
+            <tr><th>Variable</th><th>Purpose</th><th>Example</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>APP_NAME</code></td><td>Application title</td><td><code>GatePool</code></td></tr>
+            <tr><td><code>API_V1_PREFIX</code></td><td>API route prefix</td><td><code>/api/v1</code></td></tr>
+            <tr><td><code>FRONTEND_ORIGIN</code></td><td>Allowed CORS origin</td><td><code>http://localhost:5173</code></td></tr>
+            <tr><td><code>SUPABASE_URL</code></td><td>Supabase project URL</td><td><code>https://xxx.supabase.co</code></td></tr>
+            <tr><td><code>SUPABASE_PUBLISHABLE_KEY</code></td><td>Supabase publishable key</td><td><code>sb_publishable_...</code></td></tr>
+            <tr><td><code>DATABASE_URL</code></td><td>Direct Postgres URI for <code>scripts/migrate.py</code></td><td><code>postgresql://postgres:...@db.xxx.supabase.co:5432/postgres</code></td></tr>
+            <tr><td><code>REDIS_URL</code></td><td>Redis URL (overridden to <code>redis://redis:6379/0</code> in Compose)</td><td><code>redis://localhost:6379/0</code></td></tr>
+            <tr><td><code>GEMINI_API_KEY</code></td><td>Google Gemini API key</td><td><code>...</code></td></tr>
+            <tr><td><code>GEMINI_MODEL</code></td><td>Gemini model identifier</td><td><code>gemini-3.5-flash-lite</code></td></tr>
+            <tr><td><code>ADMIN_USER_IDS</code></td><td>Comma-separated admin UUIDs (synced to <code>public.admin_users</code> by <code>migrate.py</code>)</td><td><code>uuid-1,uuid-2</code></td></tr>
+            <tr><td><code>DELIVERY_MAX_ACTIVE_ASSIGNMENTS</code></td><td>Max concurrent active deliveries per driver</td><td><code>2</code></td></tr>
+            <tr><td><code>DEFAULT_DELIVERY_FEE</code></td><td>Default delivery fee in INR at checkout</td><td><code>60.0</code></td></tr>
+            <tr><td><code>DEFAULT_DELIVERY_ALLOCATION_METHOD</code></td><td>Default fee split (<code>equal</code> or <code>proportional</code>)</td><td><code>proportional</code></td></tr>
+            <tr><td><code>PARCEL_OTP_TTL_MINUTES</code></td><td>Parcel collection OTP expiry window</td><td><code>120</code></td></tr>
+            <tr><td><code>PARCEL_OTP_MAX_ATTEMPTS</code></td><td>Max failed OTP attempts before regeneration</td><td><code>5</code></td></tr>
+            <tr><td><code>LOCATION_UPDATE_MIN_INTERVAL_SECONDS</code></td><td>Minimum seconds between GPS updates per delivery</td><td><code>5</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>4. Database Schema &amp; RLS</h2>
+      <div class="card">
+        <table>
+          <thead>
+            <tr><th>Table</th><th>Key Columns</th><th>RLS Policy</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>students</code></td><td><code>id (auth.users), name, college_id, hostel</code></td><td>Authenticated read; insert/update own row</td></tr>
+            <tr><td><code>gates</code></td><td><code>id, college_id, gate_name</code></td><td>Public read (<code>anon</code> &amp; <code>authenticated</code>)</td></tr>
+            <tr><td><code>restaurants</code></td><td><code>id, name, location, minimum_order</code></td><td>Public read</td></tr>
+            <tr><td><code>menu_items</code></td><td><code>id, restaurant_id, name, price, available</code></td><td>Public read</td></tr>
+            <tr><td><code>group_orders</code></td><td><code>id, creator_id, restaurant_id, delivery_gate, deadline, status</code></td><td>Authenticated read; creator insert/update</td></tr>
+            <tr><td><code>group_members</code></td><td><code>id, group_order_id, student_id</code></td><td>Authenticated read; self insert/delete</td></tr>
+            <tr><td><code>cart_items</code></td><td><code>id, group_order_id, student_id, menu_item_id, quantity</code></td><td>Authenticated read; own items in <code>open</code> groups</td></tr>
+            <tr><td><code>contributions</code></td><td><code>id, group_order_id, student_id, amount, payment_status</code></td><td>Authenticated read; self or creator insert/update</td></tr>
+            <tr><td><code>delivery_persons</code></td><td><code>id, user_id, name, phone, college_id, is_available, is_active, current_latitude/longitude</code></td><td>Admin create/manage; partner updates own availability</td></tr>
+            <tr><td><code>deliveries</code></td><td><code>id, group_order_id, delivery_person_id, status, timestamps, delivery_fee</code></td><td>Group members, assigned partner, admin</td></tr>
+            <tr><td><code>delivery_status_history</code></td><td><code>id, delivery_id, previous_status, new_status, changed_by, timestamp, notes</code></td><td>Group members, assigned partner, admin</td></tr>
+            <tr><td><code>delivery_locations</code></td><td><code>id, delivery_id, delivery_person_id, latitude, longitude, recorded_at</code></td><td>Assigned partner insert; group members/admin read</td></tr>
+            <tr><td><code>notifications</code></td><td><code>id, user_id, delivery_id, group_order_id, title, message, type, is_read, dedupe_key</code></td><td>Own notifications only (<code>auth.uid() = user_id</code>)</td></tr>
+            <tr><td><code>delivery_parcels</code></td><td><code>id, delivery_id, group_order_id, student_id, verification_code_hash, collection_status</code></td><td>Student sees own; assigned partner/admin see delivery parcels</td></tr>
+            <tr><td><code>delivery_charges</code></td><td><code>id, delivery_id, group_order_id, total_delivery_fee, allocation_method</code></td><td>Group members, assigned partner, admin</td></tr>
+            <tr><td><code>admin_users</code></td><td><code>user_id (auth.users), created_at</code></td><td>Synced from <code>ADMIN_USER_IDS</code>; checked by <code>public.is_admin_user()</code></td></tr>
+          </tbody>
+        </table>
+        <div class="callout">
+          Supabase Realtime is enabled on <code>group_orders</code>, <code>group_members</code>, <code>cart_items</code>, <code>contributions</code>, <code>deliveries</code>, <code>delivery_locations</code>, <code>notifications</code>, and <code>delivery_parcels</code>.
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>5. API Reference</h2>
+      <div class="card">
+        <p>Base URL: <code>http://127.0.0.1:8000</code> · Swagger UI: <code>/docs</code> · Protected routes expect <code>Authorization: Bearer &lt;token&gt;</code>.</p>
+
+        <h3>Health &amp; Catalogue</h3>
+        <table>
+          <thead><tr><th>Method</th><th>Endpoint</th><th>Access</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><span class="badge get">GET</span></td><td><code>/health</code></td><td><span class="badge pub">Public</span></td><td>Service &amp; Redis connectivity status</td></tr>
+            <tr><td><span class="badge get">GET</span></td><td><code>/api/v1/gates?college_id=</code></td><td><span class="badge pub">Public</span></td><td>List campus delivery gates</td></tr>
+            <tr><td><span class="badge get">GET</span></td><td><code>/api/v1/restaurants</code></td><td><span class="badge pub">Public</span></td><td>List restaurants and minimum orders</td></tr>
+            <tr><td><span class="badge get">GET</span></td><td><code>/api/v1/restaurants/{id}/menu</code></td><td><span class="badge pub">Public</span></td><td>List menu items (Redis cached for 300s)</td></tr>
+          </tbody>
+        </table>
+
+        <h3>Students</h3>
+        <table>
+          <thead><tr><th>Method</th><th>Endpoint</th><th>Access</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><span class="badge get">GET</span></td><td><code>/api/v1/students/me</code></td><td><span class="badge auth">Auth</span></td><td>Fetch current student profile</td></tr>
+            <tr><td><span class="badge put">PUT</span></td><td><code>/api/v1/students/me</code></td><td><span class="badge auth">Auth</span></td><td>Create or update student profile (<code>name</code>, <code>college_id</code>, <code>hostel</code>)</td></tr>
+          </tbody>
+        </table>
+
+        <h3>Groups &amp; Billing</h3>
+        <table>
+          <thead><tr><th>Method</th><th>Endpoint</th><th>Access</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><span class="badge get">GET</span></td><td><code>/api/v1/groups</code></td><td><span class="badge auth">Auth</span></td><td>List all <code>open</code> group orders</td></tr>
+            <tr><td><span class="badge post">POST</span></td><td><code>/api/v1/groups</code></td><td><span class="badge auth">Auth</span></td><td>Create group order &amp; auto-join creator</td></tr>
+            <tr><td><span class="badge get">GET</span></td><td><code>/api/v1/groups/{group_id}</code></td><td><span class="badge auth">Auth</span></td><td>Get group details</td></tr>
+            <tr><td><span class="badge post">POST</span></td><td><code>/api/v1/groups/{group_id}/join</code></td><td><span class="badge auth">Auth</span></td><td>Join an <code>open</code> group order</td></tr>
+            <tr><td><span class="badge get">GET</span></td><td><code>/api/v1/groups/{group_id}/summary</code></td><td><span class="badge auth">Member</span></td><td>Calculate &amp; sync per-student <code>contributions</code> and total</td></tr>
+            <tr><td><span class="badge post">POST</span></td><td><code>/api/v1/groups/{group_id}/checkout</code></td><td><span class="badge auth">Creator</span></td><td>Verify non-empty cart &amp; <code>minimum_order</code>, set status to <code>ordered</code></td></tr>
+          </tbody>
+        </table>
+
+        <h3>Shared Cart &amp; AI Recommendations</h3>
+        <table>
+          <thead><tr><th>Method</th><th>Endpoint</th><th>Access</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><span class="badge post">POST</span></td><td><code>/api/v1/cart/items</code></td><td><span class="badge auth">Member</span></td><td>Add item (validates membership, open status, restaurant &amp; availability)</td></tr>
+            <tr><td><span class="badge get">GET</span></td><td><code>/api/v1/cart/{group_order_id}</code></td><td><span class="badge auth">Member</span></td><td>List shared cart items for the group</td></tr>
+            <tr><td><span class="badge patch">PATCH</span></td><td><code>/api/v1/cart/items/{item_id}</code></td><td><span class="badge auth">Owner</span></td><td>Update item quantity (1–20)</td></tr>
+            <tr><td><span class="badge del">DELETE</span></td><td><code>/api/v1/cart/items/{item_id}</code></td><td><span class="badge auth">Owner</span></td><td>Remove item from cart (<code>204</code>)</td></tr>
+            <tr><td><span class="badge post">POST</span></td><td><code>/api/v1/recommendations</code></td><td><span class="badge auth">Auth</span></td><td>Gemini + LangGraph advisory menu recommendations</td></tr>
+          </tbody>
+        </table>
+
+        <h3>Delivery Personnel, Lifecycle, Tracking, Parcels, Charges &amp; Notifications</h3>
+        <table>
+          <thead><tr><th>Method</th><th>Endpoint</th><th>Access</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><span class="badge post">POST</span></td><td><code>/api/v1/delivery-persons</code></td><td><span class="badge auth">Admin</span></td><td>Create delivery personnel</td></tr>
+            <tr><td><span class="badge get">GET</span></td><td><code>/api/v1/delivery-persons</code></td><td><span class="badge auth">Admin</span></td><td>List delivery personnel</td></tr>
+            <tr><td><span class="badge patch">PATCH</span></td><td><code>/api/v1/delivery-persons/me/availability</code></td><td><span class="badge auth">Driver</span></td><td>Update availability</td></tr>
+            <tr><td><span class="badge get">GET</span></td><td><code>/api/v1/delivery-persons/me/deliveries</code></td><td><span class="badge auth">Driver</span></td><td>List assigned deliveries</td></tr>
+            <tr><td><span class="badge get">GET</span></td><td><code>/api/v1/groups/{group_id}/delivery</code></td><td><span class="badge auth">Member</span></td><td>Get group's delivery details</td></tr>
+            <tr><td><span class="badge get">GET</span></td><td><code>/api/v1/groups/{group_id}/charges</code></td><td><span class="badge auth">Member</span></td><td>Get per-student food + delivery fee breakdown</td></tr>
+            <tr><td><span class="badge post">POST</span></td><td><code>/api/v1/deliveries/{id}/assign</code></td><td><span class="badge auth">Admin</span></td><td>Assign or reassign delivery person</td></tr>
+            <tr><td><span class="badge get">GET</span></td><td><code>/api/v1/deliveries/{id}</code></td><td><span class="badge auth">Auth</span></td><td>Fetch delivery details</td></tr>
+            <tr><td><span class="badge post">POST</span></td><td><code>/api/v1/deliveries/{id}/accept</code></td><td><span class="badge auth">Driver</span></td><td>Accept assignment</td></tr>
+            <tr><td><span class="badge post">POST</span></td><td><code>/api/v1/deliveries/{id}/reject</code></td><td><span class="badge auth">Driver</span></td><td>Reject assignment (notifies admin)</td></tr>
+            <tr><td><span class="badge patch">PATCH</span></td><td><code>/api/v1/deliveries/{id}/status</code></td><td><span class="badge auth">Driver/Admin</span></td><td>Validated status machine transition</td></tr>
+            <tr><td><span class="badge get">GET</span></td><td><code>/api/v1/deliveries/{id}/history</code></td><td><span class="badge auth">Auth</span></td><td>Fetch delivery status history</td></tr>
+            <tr><td><span class="badge post">POST</span></td><td><code>/api/v1/deliveries/{id}/location</code></td><td><span class="badge auth">Driver</span></td><td>Submit live GPS coordinates (rate-limited)</td></tr>
+            <tr><td><span class="badge get">GET</span></td><td><code>/api/v1/deliveries/{id}/location</code></td><td><span class="badge auth">Member</span></td><td>Get latest GPS location &amp; gate</td></tr>
+            <tr><td><span class="badge get">GET</span></td><td><code>/api/v1/deliveries/{id}/parcels</code></td><td><span class="badge auth">Auth</span></td><td>List parcel statuses (no OTPs exposed)</td></tr>
+            <tr><td><span class="badge post">POST</span></td><td><code>/api/v1/deliveries/{id}/parcels/{pid}/verify</code></td><td><span class="badge auth">Driver/Admin</span></td><td>Verify 6-digit parcel OTP; auto-completes delivery</td></tr>
+            <tr><td><span class="badge post">POST</span></td><td><code>/api/v1/deliveries/{id}/parcels/{pid}/regenerate-code</code></td><td><span class="badge auth">Student/Admin</span></td><td>Regenerate parcel collection OTP</td></tr>
+            <tr><td><span class="badge post">POST</span></td><td><code>/api/v1/deliveries/{id}/charges/calculate</code></td><td><span class="badge auth">Admin</span></td><td>Calculate equal or proportional fee split</td></tr>
+            <tr><td><span class="badge get">GET</span></td><td><code>/api/v1/notifications</code></td><td><span class="badge auth">Auth</span></td><td>List current user's notifications</td></tr>
+            <tr><td><span class="badge patch">PATCH</span></td><td><code>/api/v1/notifications/{id}/read</code></td><td><span class="badge auth">Auth</span></td><td>Mark notification as read</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>6. Quick Commands</h2>
+      <div class="card">
+<pre><code>cd backend
+
+# 1. Run Supabase migrations
+.venv\Scripts\python.exe scripts/migrate.py
+
+# 2. Run automated tests (12 tests)
+.venv\Scripts\pytest.exe -v
+
+# 3. Run live end-to-end smoke test against running server
+$env:STUDENT_TOKEN = "&lt;supabase_jwt&gt;"
+$env:ADMIN_TOKEN = "&lt;admin_jwt&gt;"
+.venv\Scripts\python.exe test_gatepool.py
+
+# 3. Start backend (Docker hot-reload OR local dev)
+docker compose up -d
+.venv\Scripts\fastapi.exe dev app/main.py
+
+# 4. Serve interactive API test console (CORS-friendly on port 5173)
+.venv\Scripts\python.exe -m http.server 5173
+# Then open: http://localhost:5173/test_console.html</code></pre>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

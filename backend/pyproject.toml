@@ -1,0 +1,25 @@
+[project]
+name = "gatepool-backend"
+version = "0.1.0"
+description = "GatePool campus group-ordering backend"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi[standard]",
+    "supabase",
+    "redis",
+    "pydantic-settings",
+    "python-dotenv",
+    "langchain",
+    "langgraph",
+    "langchain-google-genai",
+    "langchain-mcp-adapters",
+    "mcp",
+    "psycopg[binary]",
+]
+
+[dependency-groups]
+dev = ["pytest", "pytest-asyncio", "httpx"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
