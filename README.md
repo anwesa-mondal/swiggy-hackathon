@@ -2,21 +2,22 @@
 
 A college food-ordering prototype that helps classmates reach restaurant minimums, negotiate group prices and plan meals within a budget. Students choose a pickup gate for their verified campus. Restaurants can see pooled demand and price meals by quantity.
 
-**[Watch the narrated demo · 3 min 17 sec](docs/media/swiggy-campus.mp4)** &nbsp; · &nbsp; [Download captions](docs/media/swiggy-campus.srt) &nbsp; · &nbsp; [Run locally](#run-the-showcase)
+**[Watch the narrated demo · 3 min 57 sec](docs/media/swiggy-campus.mp4)** &nbsp; · &nbsp; [Download captions](docs/media/swiggy-campus.srt) &nbsp; · &nbsp; [Run locally](#run-the-showcase)
 
 [![Swiggy Campus discovery screen with the three ordering options, cuisine picker and restaurant search](docs/media/discover.png)](docs/media/swiggy-campus.mp4)
 
 ## A day on campus
 
-The recording follows Aanya from lunch to a birthday dinner. Every screenshot below comes from the same browser run, using the Next.js frontend, FastAPI endpoints and an isolated PostgreSQL database. The demo uses simulated accounts, prices and payments. The shared basket, restaurant offers and first nine meals are seeded. The app processes the added item, tenth commitment and birthday request during filming. The video explains the bidding deadline and fulfilment process with graphics. Tracking is shown at confirmation. Restaurant photos come from Swiggy listings, with representative dishes identified in the [catalogue fixture](backend/scripts/fixtures/campus_showcase.json).
+The recording follows Aanya from lunch to a birthday dinner. The screenshots come from recorded browser sessions, using the Next.js frontend, FastAPI endpoints and an isolated PostgreSQL database. The demo uses simulated accounts, prices and payments. The background cart, restaurant offers and first nine meals are seeded. Two student accounts create and join a new cart during filming. The app processes their payments, the tenth commitment and the birthday request. The video explains the bidding deadline and fulfilment process with graphics. Tracking is shown at confirmation. Restaurant photos come from Swiggy listings, with representative dishes identified in the [catalogue fixture](backend/scripts/fixtures/campus_showcase.json).
 
 | Time | Scene | What to watch |
 | --- | --- | --- |
 | 00:00 | Campus pickup | Aanya chooses Main Gate. Each shared order shows its own collection point. |
-| 00:25 | Shared carts | Two classmates meet the minimum and split one delivery fee. |
-| 01:10 | Campus Bids | A restaurant offers a lower price when ten meals are committed. |
-| 02:22 | Chat to Cart | Aanya budgets for five people, compares plans and adjusts quantities. |
-| 03:01 | Tracking | One checkout creates separate orders for two kitchens. |
+| 00:25 | Shared carts | Aanya sets the timer. A classmate chooses her cart and joins. |
+| 01:23 | Automatic checkout | Both students see their share and the ₹20 withdrawal warning. |
+| 01:50 | Campus Bids | A restaurant offers a lower price when ten meals are committed. |
+| 03:02 | Chat to Cart | Aanya budgets for five people, compares plans and adjusts quantities. |
+| 03:41 | Tracking | One checkout creates separate orders for two kitchens. |
 
 ![Three paths from a shared cart, a campus meal request or a chat message to payment and tracking](docs/diagrams/ordering-flow.png)
 
@@ -24,9 +25,20 @@ The recording follows Aanya from lunch to a birthday dinner. Every screenshot be
 
 ### Lunch with classmates
 
-Two contributors have ₹218 of food in a Domino’s cart with a ₹300 minimum. Aanya adds ₹109 of garlic breadsticks. The new subtotal is **₹327**, so the creator can confirm the order. They collect both parcels at Krishna Hostel Gate. The app splits the ₹60 delivery charge in proportion to food subtotals. Aanya pays ₹218 + ₹40, and her classmate pays ₹109 + ₹20. Compared with paying ₹60 per delivery twice, they save ₹60 together.
+Aanya selects Krishna Hostel Gate and starts a one-minute Domino’s cart. As group admin, she sets the countdown. **Active carts** shows every verified student at her college which carts are open, where to collect the food, how many students have joined and how much time remains.
+
+![A classmate choosing a timed order from Active carts](docs/media/active-carts.png)
+
+Aanya’s two portions of garlic breadsticks cost ₹218. Her classmate joins and adds ₹109, clearing the ₹300 minimum. The group shares one ₹60 delivery in proportion to food cost. Aanya pays ₹218 + ₹40 and her classmate pays ₹109 + ₹20. They save **₹60 together** compared with two separate deliveries.
 
 ![Shared cart showing the reached minimum, individual contributions and group checkout](docs/media/shared-cart.png)
+
+**When the timer ends**, the basket locks. If the restaurant minimum is met, checkout opens automatically for each student with items. Everyone gets five minutes to pay in the demo. The last successful payment creates one delivery with individual parcels. Empty carts and carts below the minimum close without a fee.
+
+![Individual checkout with a payment countdown and a late withdrawal warning](docs/media/shared-checkout.png)
+
+**Backing out after the timer or missing payment** adds ₹20 to that student’s next successful checkout. Removing items before expiry is free. A withdrawal cancels this order and refunds classmates who already paid. At timeout, only unpaid contributors incur the fee. The film shows the warning and both students paying. The [database demo](backend/scripts/demo_campus.py) exercises withdrawal, timeout, refunds and one-time collection.
+
 
 ### A better price for the club
 
@@ -62,7 +74,7 @@ In this run the balanced plan costs **₹917.85**. Adding one more pizza raises 
 | [FastAPI endpoints](backend/app/api/v1/endpoints) | Campus discovery, gate preferences, group membership, meal commitments, checkout and tracking. |
 | [Meal planner](backend/app/services/party_planner.py) | Computes serving quantities, prices and feasible value, balanced and premium combinations. |
 | [PostgreSQL migrations](backend/supabase/migrations) | Store catalogue, campus access, order state and payment records. Supabase Auth supplies verified identities in connected mode. |
-| [Campus worker](backend/scripts/campus_worker.py) | Advances timed offers, payment windows and restaurant decisions. |
+| [Campus worker](backend/scripts/campus_worker.py) | Starts shared checkout, advances timed offers, payment windows and restaurant decisions. |
 
 ## Run the showcase
 

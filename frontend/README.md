@@ -13,7 +13,7 @@ From `frontend`, set `CAMPUS_API_ORIGIN=http://127.0.0.1:8095` in `.env.local`, 
 ## Demo walkthrough
 
 1. Choose a pickup gate. Reload the page to see the saved preference. Campus and gate choices come from the verified account's campus records.
-2. Open the featured shared cart and add an item to reach the restaurant minimum. Confirm the order and inspect the individual mock payment.
+2. Open Domino’s at Krishna Hostel Gate. Set a one-minute timer and start a shared cart. Add two garlic breadsticks. In a second browser tab, switch to Friend, choose the new cart in Active carts, join and add another portion. When the countdown ends, pay in both tabs. To test the ₹20 fee on a separate run, back out during checkout or miss payment, then review the next bill.
 3. In Campus Bids compare the open offers. Nine meals are already committed. Lock the tenth to drop the Wow! China price from ₹119 to ₹99. Open the payment-stage offer to try a mock payment within five minutes of seeding.
 4. In Chat to Cart select the six-person vegetarian prompt. Compare value, balanced and premium plans, lock or swap an item, then share or check out and track each restaurant order. Free-text requests use the backend's configured AI service.
 5. Select the Restaurant account to view campus demand and operate offers. Use separate browser sessions to follow changes as different students.
