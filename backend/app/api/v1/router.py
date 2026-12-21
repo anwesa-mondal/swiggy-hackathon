@@ -7,6 +7,7 @@ from app.api.v1.endpoints import (
     gates,
     groups,
     notifications,
+    payments,
     recommendations,
     restaurants,
     students,
@@ -28,3 +29,4 @@ api_router.include_router(deliveries.router, prefix="/deliveries", tags=["delive
 api_router.include_router(
     notifications.router, prefix="/notifications", tags=["notifications"]
 )
+api_router.include_router(payments.router, prefix="/payments", tags=["payments"])

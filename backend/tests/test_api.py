@@ -26,7 +26,7 @@ class FakeQuery:
         self.op = "select"
         return self
 
-    def insert(self, payload):
+    def insert(self, payload, **_kwargs):
         self.op = "insert"
         self.payload = payload
         return self

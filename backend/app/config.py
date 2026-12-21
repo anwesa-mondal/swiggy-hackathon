@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     LOCATION_UPDATE_MIN_INTERVAL_SECONDS: int = 5
     ADMIN_USER_IDS: str = ""
 
+    PAYMENT_DEADLINE_MINUTES: int = 15
+    PAYMENT_WEBHOOK_SECRET: str = "gatepool-dev-webhook-secret"
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

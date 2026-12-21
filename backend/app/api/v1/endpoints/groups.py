@@ -5,6 +5,8 @@ from app.core.exceptions import ForbiddenError, NotFoundError, ValidationError
 from app.core.security import is_admin_user
 from app.dependencies import get_current_user, get_user_db
 from app.schemas.delivery import DeliveryRead, GroupDeliveryChargesRead
+from app.schemas.payment import CheckoutSummaryRead
+from app.services.payment_service import get_checkout_summary
 from app.schemas.group import (
     GroupCreate,
     GroupMemberRead,
@@ -128,6 +130,25 @@ def get_group_charges_endpoint(
 ):
     try:
         return get_group_charges(
+            db=db,
+            group_id=group_id,
+            user_id=str(user.id),
+            is_admin=is_admin_user(user),
+        )
+    except NotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ForbiddenError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+
+@router.get("/{group_id}/checkout-summary", response_model=CheckoutSummaryRead)
+def get_group_checkout_summary_endpoint(
+    group_id: str,
+    user=Depends(get_current_user),
+    db: Client = Depends(get_user_db),
+):
+    try:
+        return get_checkout_summary(
             db=db,
             group_id=group_id,
             user_id=str(user.id),

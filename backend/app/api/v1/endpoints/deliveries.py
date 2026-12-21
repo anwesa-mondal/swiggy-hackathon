@@ -229,18 +229,21 @@ def list_delivery_parcels_endpoint(
 
     if not is_admin_user(user):
         # Students only see their own parcel; assigned delivery person sees all parcels
-        person_resp = (
-            db.table("delivery_persons")
-            .select("id, user_id")
-            .eq("id", delivery.get("delivery_person_id"))
-            .maybe_single()
-            .execute()
-        )
-        is_driver = bool(
-            person_resp is not None
-            and person_resp.data
-            and str(person_resp.data.get("user_id")) == str(user.id)
-        )
+        is_driver = False
+        delivery_person_id = delivery.get("delivery_person_id")
+        if delivery_person_id:
+            person_resp = (
+                db.table("delivery_persons")
+                .select("id, user_id")
+                .eq("id", delivery_person_id)
+                .maybe_single()
+                .execute()
+            )
+            is_driver = bool(
+                person_resp is not None
+                and person_resp.data
+                and str(person_resp.data.get("user_id")) == str(user.id)
+            )
         parcels = list_delivery_parcels(db=db, delivery_id=delivery_id)
         if not is_driver:
             return [p for p in parcels if str(p["student_id"]) == str(user.id)]

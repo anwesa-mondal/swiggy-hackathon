@@ -1,12 +1,18 @@
 
 import os
 import math
+import re
 import requests
 from datetime import datetime, timedelta, timezone
+from dotenv import load_dotenv
+
+load_dotenv()
 
 BASE_URL = os.getenv("BASE_URL", "http://127.0.0.1:8000")
+API_PREFIX = os.getenv("API_V1_PREFIX", "/api/v1")
 STUDENT_TOKEN = os.getenv("STUDENT_TOKEN")
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN")
+DRIVER_TOKEN = os.getenv("DRIVER_TOKEN")
 COLLEGE_ID = os.getenv("COLLEGE_ID", "campus-01")
 
 if not STUDENT_TOKEN:
@@ -22,13 +28,16 @@ passed = 0
 failed = 0
 
 
-def test(name, method, path, expected=(200,), **kwargs):
+def test(name, method, path, expected=(200,), token=None, **kwargs):
     global passed, failed
+    headers = dict(session.headers)
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
     try:
         response = requests.request(
             method,
             BASE_URL + path,
-            headers=session.headers,
+            headers=headers,
             timeout=60,
             **kwargs
         )
@@ -199,56 +208,172 @@ test(
     f"/api/v1/groups/{group_id}"
 )
 
-# 11. Inspect available delivery API routes
-try:
-    schema = requests.get(
-        BASE_URL + "/openapi.json", timeout=20
-    ).json()
+delivery_id = checkout.get("delivery_id") if isinstance(checkout, dict) else None
 
-    delivery_routes = [
-        path for path in schema.get("paths", {})
-        if "delivery" in path.lower()
-        or "notification" in path.lower()
-        or "parcel" in path.lower()
-    ]
+# 11. Consolidated Payment & Settlement Flow
+init_pay = test(
+    "Initiate consolidated group payments",
+    "POST",
+    f"/api/v1/payments/groups/{group_id}/initiate",
+    expected=(200,)
+)
 
-    print("\nAvailable delivery-related routes:")
-    for path in delivery_routes:
-        print(" ", path)
-
+# Verify idempotency on repeated initiate
+init_pay_2 = test(
+    "Initiate payments again (idempotent)",
+    "POST",
+    f"/api/v1/payments/groups/{group_id}/initiate",
+    expected=(200,)
+)
+if (
+    isinstance(init_pay, dict)
+    and isinstance(init_pay_2, dict)
+    and len(init_pay.get("payments", [])) == len(init_pay_2.get("payments", []))
+):
     passed += 1
-    print("[PASS] OpenAPI delivery route discovery")
-except Exception as error:
+    print("[PASS] Payment initiation is idempotent")
+else:
     failed += 1
-    print("[FAIL] OpenAPI discovery:", error)
+    print("[FAIL] Payment initiation count mismatch")
 
-# 12. Admin delivery-person list (optional)
-if ADMIN_TOKEN:
-    try:
-        response = requests.get(
-            BASE_URL + "/api/v1/delivery-persons",
-            headers={
-                "Authorization": f"Bearer {ADMIN_TOKEN}",
-                "Accept": "application/json"
-            },
-            timeout=20
-        )
+checkout_summary = test(
+    "Get group checkout summary",
+    "GET",
+    f"/api/v1/groups/{group_id}/checkout-summary"
+)
 
-        if response.status_code == 200:
-            passed += 1
-            print("[PASS] Admin can list delivery persons")
-        else:
-            failed += 1
-            print(
-                "[FAIL] Admin delivery-person list:",
-                response.status_code,
-                response.text[:500]
-            )
-    except requests.RequestException as error:
+payment_id = None
+if isinstance(init_pay, dict) and init_pay.get("payments"):
+    payment_id = init_pay["payments"][0]["id"]
+    test("Get payment detail", "GET", f"/api/v1/payments/{payment_id}")
+
+    verified = test(
+        "Verify consolidated payment",
+        "POST",
+        f"/api/v1/payments/{payment_id}/verify",
+        expected=(200,)
+    )
+    if isinstance(verified, dict) and verified.get("payment_status") == "paid":
+        passed += 1
+        print(f"[PASS] Payment {payment_id} settled as paid (amount: ₹{verified.get('final_amount')})")
+    else:
         failed += 1
-        print("[FAIL] Admin request:", error)
+        print("[FAIL] Payment was not marked paid")
+
+test("Get student payment history", "GET", "/api/v1/students/me/payment-history")
+test("Get student outstanding dues", "GET", "/api/v1/students/me/outstanding-dues")
+
+# 12. Group Delivery, Charges, Parcels & Notifications
+group_delivery = test("Get group delivery", "GET", f"/api/v1/groups/{group_id}/delivery")
+if isinstance(group_delivery, dict) and not delivery_id:
+    delivery_id = group_delivery.get("id")
+
+test("Get group delivery charges", "GET", f"/api/v1/groups/{group_id}/charges")
+
+if delivery_id:
+    test("Get delivery status history", "GET", f"/api/v1/deliveries/{delivery_id}/history")
+    parcels = test("Get delivery parcels (no OTP leaked)", "GET", f"/api/v1/deliveries/{delivery_id}/parcels")
+    if isinstance(parcels, list) and all("verification_code_hash" not in p for p in parcels):
+        passed += 1
+        print(f"[PASS] Parcel list returned {len(parcels)} parcel(s) without exposing OTP hashes")
+    else:
+        failed += 1
+        print("[FAIL] Parcel list invalid or exposed hash")
+
+notifs = test("Get student notifications", "GET", "/api/v1/notifications")
+parcel_otp = None
+if isinstance(notifs, list):
+    for n in notifs:
+        if n.get("type") == "parcel_otp" and n.get("group_order_id") == group_id:
+            match = re.search(r"(\d{6})", n.get("message", ""))
+            if match:
+                parcel_otp = match.group(1)
+                break
+    if notifs:
+        test("Mark first notification read", "PATCH", f"/api/v1/notifications/{notifs[0]['id']}/read")
+
+# 13. Admin delivery-person list & assignment (optional)
+if ADMIN_TOKEN:
+    drivers = test(
+        "Admin list delivery persons",
+        "GET",
+        "/api/v1/delivery-persons",
+        token=ADMIN_TOKEN
+    )
+    if (
+        delivery_id
+        and isinstance(group_delivery, dict)
+        and group_delivery.get("status") == "unassigned"
+        and isinstance(drivers, list)
+        and drivers
+    ):
+        test(
+            "Admin assign delivery person",
+            "POST",
+            f"/api/v1/deliveries/{delivery_id}/assign",
+            token=ADMIN_TOKEN,
+            json={"delivery_person_id": drivers[0]["id"]}
+        )
 else:
     print("[SKIP] Admin test: ADMIN_TOKEN not provided")
+
+# 15. Driver lifecycle, GPS tracking & parcel OTP verification (optional)
+if DRIVER_TOKEN and delivery_id:
+    test(
+        "Driver list assigned deliveries",
+        "GET",
+        "/api/v1/delivery-persons/me/deliveries",
+        token=DRIVER_TOKEN
+    )
+    test(
+        "Driver accept delivery",
+        "POST",
+        f"/api/v1/deliveries/{delivery_id}/accept",
+        token=DRIVER_TOKEN
+    )
+    test(
+        "Driver mark picked_up",
+        "PATCH",
+        f"/api/v1/deliveries/{delivery_id}/status",
+        token=DRIVER_TOKEN,
+        json={"status": "picked_up"}
+    )
+    test(
+        "Driver mark out_for_delivery",
+        "PATCH",
+        f"/api/v1/deliveries/{delivery_id}/status",
+        token=DRIVER_TOKEN,
+        json={"status": "out_for_delivery"}
+    )
+    test(
+        "Driver submit GPS location",
+        "POST",
+        f"/api/v1/deliveries/{delivery_id}/location",
+        token=DRIVER_TOKEN,
+        json={"latitude": 12.9716, "longitude": 77.5946}
+    )
+    test(
+        "Student fetch live delivery location",
+        "GET",
+        f"/api/v1/deliveries/{delivery_id}/location"
+    )
+    test(
+        "Driver mark arrived_at_gate",
+        "PATCH",
+        f"/api/v1/deliveries/{delivery_id}/status",
+        token=DRIVER_TOKEN,
+        json={"status": "arrived_at_gate"}
+    )
+    if parcel_otp and isinstance(parcels, list) and parcels:
+        test(
+            "Driver verify student parcel OTP",
+            "POST",
+            f"/api/v1/deliveries/{delivery_id}/parcels/{parcels[0]['id']}/verify",
+            token=DRIVER_TOKEN,
+            json={"code": parcel_otp}
+        )
+else:
+    print("[SKIP] Driver lifecycle test: DRIVER_TOKEN not provided")
 
 print("\n========== TEST SUMMARY ==========")
 print("Passed:", passed)
