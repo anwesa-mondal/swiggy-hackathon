@@ -239,7 +239,7 @@ def demo(url):
             "people": 6,
             "budget": 1500,
             "diet": "vegetarian",
-            "categories": [{"name": name} for name in ("Chinese", "pasta", "cake")],
+            "categories": [{"name": name, "portions_per_guest": 1/3} for name in ("Chinese", "pasta", "cake")],
         },
     )
     path = "chat-to-cart/sessions/" + cart["id"]

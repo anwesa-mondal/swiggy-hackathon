@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, AwareDatetime
 class Category(BaseModel):
     name: str = Field(min_length=1)
     optional: bool = False
+    budget: Decimal | None = Field(default=None, gt=0)
     portions_per_guest: Decimal | None = Field(default=None, gt=0)
 
 
@@ -79,6 +80,7 @@ def quote(lines, budget, people):
                 "id": str(row["id"]),
                 "name": row["name"],
                 "quantity": qty,
+                "servings": row["servings"],
                 "price": row["price"],
                 "category": category,
             }
@@ -143,14 +145,7 @@ def plan(req, rows, selection, limit, clock=None):
             for r in rows
             if key in [t.casefold() for t in r["tags"]] or key in r["name"].casefold()
         ]
-        sharing_categories = sum(not c.optional for c in req.categories) or len(
-            req.categories
-        )
-        serving_target = (
-            req.people * category.portions_per_guest
-            if category.portions_per_guest
-            else Decimal(req.people) / sharing_categories
-        )
+        serving_target = req.people * (category.portions_per_guest or Decimal(1))
         opts = [
             (r, max(1, ceil(serving_target / r["servings"])), category.name)
             for r in pool
@@ -175,8 +170,10 @@ def plan(req, rows, selection, limit, clock=None):
                 (r, selected.get("quantity") or q, k)
                 for r, q, k in opts
                 if str(r["id"]) == selected["id"]
-                and (selected.get("quantity") or q) >= q
+                and (selected.get("allow_smaller") or (selected.get("quantity") or q) >= q)
             ]
+        if category.budget is not None:
+            opts = [line for line in opts if line[0]["price"] * line[1] <= category.budget]
         choices.append(opts + ([None] if category.optional and not selected else []))
     if prod(map(len, choices)) > limit:
         raise HTTPException(

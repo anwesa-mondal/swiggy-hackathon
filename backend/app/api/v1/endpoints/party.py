@@ -110,7 +110,7 @@ def message(sid: UUID, data: Message, identity=Student, db=DB):
                 SystemMessage(
                     content="Update the previous meal requirements with the user's edit. Preserve all other constraints. "
                     "Prefer matching catalogue labels for categories. Unknown requested categories must remain present. "
-                    "Use portions_per_guest for portion changes. Leave missing critical fields null. Never supply menu prices. "
+                    "A budget attached to one category belongs in Category.budget; budget at the root is the total for the entire order. If the user gives a total and an amount for one of two categories, the remainder is available for the other. Preserve the total across edits. Only set portions_per_guest when the user explicitly asks for smaller or larger portions. Leave missing critical fields null. Never supply menu prices. "
                     "Today is " + datetime.now(timezone.utc).isoformat()
                 ),
                 HumanMessage(
@@ -138,7 +138,7 @@ def message(sid: UUID, data: Message, identity=Student, db=DB):
         {
             "user": data.text,
             "requirements": s["requirements"],
-            "reply": result.get("question") or list(result.get("carts", {})),
+            "reply": result.get("question") or result.get("suggestion") or f"Here are the meal options for {req.people} people within your budget.",
         }
     )
     db.execute(
@@ -152,6 +152,7 @@ class Choice(BaseModel):
     category: str
     item: UUID | None = None
     quantity: int | None = Field(default=None, gt=0)
+    allow_smaller: bool = False
 
 
 @router.post("/sessions/{sid}/selection")
@@ -163,7 +164,7 @@ def select(sid: UUID, data: Choice, preview: bool = False, identity=Student, db=
     }:
         raise HTTPException(422, "Unknown category")
     if data.item:
-        selection[data.category] = {"id": str(data.item), "quantity": data.quantity}
+        selection[data.category] = {"id": str(data.item), "quantity": data.quantity, "allow_smaller": data.allow_smaller}
     else:
         selection.pop(data.category, None)
     result = generate(db, s, selection)

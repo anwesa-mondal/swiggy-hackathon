@@ -56,7 +56,7 @@ def seed(db,domain,buyer,friend,operator):
             db.execute("""insert into campus.photo values (%s,%s,%s,%s,%s,%s) on conflict(restaurant) do update set image=excluded.image""",
                        (rid,image,alt,filename if filename.startswith("https://") else "https://commons.wikimedia.org/wiki/File:"+filename,credit,license))
     req={"people":6,"budget":1500,"diet":"vegetarian","gate":str(gates[GATES[2]]),
-         "categories":[{"name":s,"portions_per_guest":q} for s,q in [("Chinese",0.5),("pizza",0.5),("chocolate cake",1)]]}
+         "categories":[{"name":s,"portions_per_guest":q} for s,q in [("Chinese",0.5),("pizza",1),("chocolate cake",1)]]}
     db.execute("insert into campus.prompts values (%s,%s,%s) on conflict(college,prompt) do update set requirements=excluded.requirements",(COLLEGE,PROMPT,Jsonb(req)))
     if db.execute("select id from campus.sessions where id=%s",(key("session"),)).fetchone():
         return
