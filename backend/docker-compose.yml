@@ -1,4 +1,9 @@
 services:
+  campus-worker:
+    build: .
+    command: ["uv", "run", "--no-sync", "python", "-m", "scripts.campus_worker"]
+    env_file: .env
+    restart: unless-stopped
   redis:
     image: redis:7-alpine
     container_name: gatepool-redis

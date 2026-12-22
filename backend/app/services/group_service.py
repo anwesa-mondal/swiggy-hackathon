@@ -156,15 +156,6 @@ def get_group_summary(db: Client, group_id: str, user_id: str) -> dict:
     for student_id, amount in sorted(per_student.items()):
         rounded = round(amount, 2)
         payment_status = existing_status.get(student_id, "pending")
-        db.table("contributions").upsert(
-            {
-                "group_order_id": group_id,
-                "student_id": student_id,
-                "amount": rounded,
-                "payment_status": payment_status,
-            },
-            on_conflict="group_order_id,student_id",
-        ).execute()
         contributions.append(
             {
                 "student_id": student_id,
@@ -187,6 +178,8 @@ def get_group_summary(db: Client, group_id: str, user_id: str) -> dict:
 
 def checkout_group(db: Client, group_id: str, user_id: str) -> dict:
     group = _require_group(db, group_id)
+    if group.get("timed"):
+        raise ValidationError("Checkout starts automatically at the deadline")
     if group["creator_id"] != user_id:
         raise ForbiddenError("Only the group creator can checkout the order")
     if group["status"] != "open":
@@ -200,6 +193,10 @@ def checkout_group(db: Client, group_id: str, user_id: str) -> dict:
             f"Order total {summary['total_amount']} is below minimum order {summary['minimum_order']}"
         )
 
+    return fulfill_group(db, group_id, user_id, group, summary)
+
+
+def fulfill_group(db, group_id, user_id, group, summary, frozen=None):
     rest_resp = (
         db.table("restaurants")
         .select("name, location")
@@ -257,12 +254,19 @@ def checkout_group(db: Client, group_id: str, user_id: str) -> dict:
 
     create_parcels_for_group(db=db, delivery_id=delivery["id"], group_order_id=group_id)
 
-    charges = calculate_and_allocate_charges(
-        db=db,
-        delivery_id=delivery["id"],
-        total_delivery_fee=settings.DEFAULT_DELIVERY_FEE,
-        allocation_method=settings.DEFAULT_DELIVERY_ALLOCATION_METHOD,
-    )
+    if frozen:
+        db.table("deliveries").update({"delivery_fee": float(frozen["fee"])}).eq("id", delivery["id"]).execute()
+        db.table("delivery_charges").insert({
+            "delivery_id": delivery["id"], "group_order_id": group_id,
+            "total_delivery_fee": float(frozen["fee"]), "allocation_method": frozen["allocation"],
+        }).execute()
+    else:
+        charges = calculate_and_allocate_charges(
+            db=db,
+            delivery_id=delivery["id"],
+            total_delivery_fee=settings.DEFAULT_DELIVERY_FEE,
+            allocation_method=settings.DEFAULT_DELIVERY_ALLOCATION_METHOD,
+        )
 
     assigned_delivery = assign_delivery(
         db=db,
@@ -273,6 +277,8 @@ def checkout_group(db: Client, group_id: str, user_id: str) -> dict:
 
     db.table("group_orders").update({"status": "ordered"}).eq("id", group_id).execute()
 
+    if frozen:
+        return
     updated_contributions = [
         {
             "student_id": row["student_id"],

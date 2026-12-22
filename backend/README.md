@@ -1,5 +1,7 @@
 # GatePool Backend
 
+See the [Campus Bids and Chat to Cart guide](CAMPUS.md) for database setup, seeding and the universal GatePool test runner.
+
 ## Setup
 
 1. Copy `.env.example` to `.env` and fill in the Supabase values.
