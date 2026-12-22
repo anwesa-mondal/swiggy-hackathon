@@ -19,6 +19,17 @@ export default function Orders() {
     commitments: Commitment[];
     penalties: { source: string; amount: number; settled: string | null }[];
   }>("/campus-bids/me", 5000);
+  const paymentHistory = useResource<
+    {
+      id: string;
+      group_order_id: string;
+      final_amount: string | number;
+      payment_status: string;
+    }[]
+  >("/students/me/payment-history", 10000);
+  const outstandingDues = useResource<
+    { id: string; amount: string | number; reason: string | null }[]
+  >("/students/me/outstanding-dues", 10000);
   if (!data) return null;
   return (
     <section className="page orders-page">
@@ -124,6 +135,39 @@ export default function Orders() {
                 </footer>
               </Card>
             ))}
+          {outstandingDues.value && outstandingDues.value.length > 0 && (
+            <Card className="order-card">
+              <header>
+                <h3>Outstanding cancellation dues</h3>
+                <Badge variant="secondary">
+                  {outstandingDues.value.length} unpaid
+                </Badge>
+              </header>
+              {outstandingDues.value.map((d) => (
+                <p className="meta" key={d.id}>
+                  {d.reason || "Cancellation due"} · {money(d.amount)}
+                </p>
+              ))}
+            </Card>
+          )}
+          {paymentHistory.value && paymentHistory.value.length > 0 && (
+            <Card className="order-card">
+              <header>
+                <h3>Payment history</h3>
+                <Badge variant="secondary">
+                  {paymentHistory.value.length} total
+                </Badge>
+              </header>
+              {paymentHistory.value.map((p) => (
+                <div className="between" key={p.id}>
+                  <span className="meta">
+                    Group {p.group_order_id.slice(0, 8)}… · {p.payment_status}
+                  </span>
+                  <b>{money(p.final_amount)}</b>
+                </div>
+              ))}
+            </Card>
+          )}
         </TabsContent>
         <TabsContent value="bids" className="order-list">
           {!me.value && !me.error && <p role="status">Loading commitments…</p>}

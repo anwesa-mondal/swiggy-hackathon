@@ -57,27 +57,78 @@ export default function Groups() {
   >(group?.joined ? "/cart/" + id : null, 5000);
   const ordered = group?.status === "ordered" || group?.status === "delivered";
   const charge = useResource<{
-    breakdown: { student_id: string; total_contribution: number }[];
+    total_delivery_fee: number;
+    allocation_method: string;
+    breakdown: {
+      student_id: string;
+      food_subtotal: number;
+      delivery_fee_share: number;
+      total_contribution: number;
+    }[];
   }>(group?.joined && ordered ? base + "/charges" : null);
   const payment = useResource<{
     paid: boolean;
+    all_paid: boolean;
+    food_subtotal: number;
+    delivery_charge: number;
+    platform_fee: number;
+    gst: number;
     total: number;
     contribution: number;
     fees: { amount: number }[];
   }>(
-    group?.joined &&
-      group.payment === "pending" &&
-      (ordered || group.status === "locked")
+    group?.joined && (ordered || group.status === "locked")
       ? base + "/payment"
       : null,
     4000,
   );
-  const delivery = useResource<{ status: string; delivery_gate: string }>(
-    group?.joined && ordered ? base + "/delivery" : null,
+  const delivery = useResource<{
+    id: string;
+    status: string;
+    pickup_location: string;
+    delivery_gate: string;
+    delivery_fee: number;
+  }>(group?.joined && ordered ? base + "/delivery" : null, 10000);
+  const deliveryHistory = useResource<
+    { id: string; new_status: string; notes: string | null; timestamp: string | null }[]
+  >(
+    group?.joined && ordered && delivery.value?.id
+      ? "/deliveries/" + delivery.value.id + "/history"
+      : null,
     10000,
   );
+  const liveLocation = useResource<{
+    latitude: number;
+    longitude: number;
+    recorded_at: string | null;
+  }>(
+    group?.joined && ordered && delivery.value?.id
+      ? "/deliveries/" + delivery.value.id + "/location"
+      : null,
+    10000,
+  );
+  const parcels = useResource<
+    { id: string; student_id: string; collection_status: string }[]
+  >(
+    group?.joined && ordered && delivery.value?.id
+      ? "/deliveries/" + delivery.value.id + "/parcels"
+      : null,
+    10000,
+  );
+  const notifications = useResource<
+    {
+      id: string;
+      type: string;
+      group_order_id: string | null;
+      message: string;
+    }[]
+  >(group?.joined && ordered ? "/notifications" : null, 10000);
+  const myParcel = parcels.value?.find((p) => p.student_id === data?.account);
+  const myOtpNotification = notifications.value?.find(
+    (n) => n.type === "parcel_otp" && n.group_order_id === id,
+  );
   async function refresh() {
-    await Promise.all([live.load(), reload(), bill.load(), cart.load()]);
+    await Promise.all([bill.load(), cart.load()]);
   }
   if (!data) return null;
   if (!group) {
@@ -247,74 +298,116 @@ export default function Groups() {
       )}
       {group.status === "locked" && group.pay_until && (
         <Card className="panel">
-          <h2>Checkout · {remaining(group.pay_until)} left</h2>
-          {group.payment === "paid" ? (
-            <p>Contribution paid · Waiting for classmates</p>
-          ) : !group.payment ? (
+          <h2>Price Breakdown &amp; Checkout · {remaining(group.pay_until)} left</h2>
+          {!group.payment ? (
             <p>No items to pay for.</p>
           ) : (
-            payment.value &&
-            !payment.value.paid && (
-              <>
-                <p>
-                  Your food and delivery share ·{" "}
-                  {money(payment.value.contribution)}
-                </p>
-                {payment.value.fees.map((fee, i) => (
-                  <p key={i}>Previous missed checkout · {money(fee.amount)}</p>
-                ))}
-                <div className="actions">
-                  <Button
-                    disabled={action.busy}
-                    onClick={() =>
-                      action.run(async () => {
-                        await api(base + "/payment", "POST", {
-                          accepted_total: payment.value!.total,
-                          success: true,
-                        });
-                        await Promise.all([live.load(), reload()]);
-                      })
-                    }
-                  >
-                    Mock pay {money(payment.value.total)}
-                  </Button>
-                  <Dialog>
-                    <DialogTrigger asChild>
-                      <Button variant="outline">Back out</Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                      <DialogTitle>Leave this order?</DialogTitle>
-                      <DialogDescription>
-                        This cancels the group order and refunds classmates who
-                        paid. A {money(data.penalty)} fee will be added to your
-                        next checkout.
-                      </DialogDescription>
-                      <DialogFooter>
-                        <DialogClose asChild>
-                          <Button variant="outline">Keep my order</Button>
-                        </DialogClose>
-                        <DialogClose asChild>
-                          <Button
-                            disabled={action.busy}
-                            onClick={() =>
-                              action.run(async () => {
-                                await api(base + "/withdraw", "POST");
-                                await Promise.all([live.load(), reload()]);
-                              })
-                            }
-                          >
-                            Confirm withdrawal
-                          </Button>
-                        </DialogClose>
-                      </DialogFooter>
-                    </DialogContent>
-                  </Dialog>
+            payment.value && (
+              <div className="stack">
+                <div className="between">
+                  <span>Food subtotal</span>
+                  <b>{money(payment.value.food_subtotal)}</b>
                 </div>
-                <small>
-                  Backing out now or missing payment adds {money(data.penalty)}{" "}
-                  to your next checkout.
-                </small>
-              </>
+                <div className="between">
+                  <span>Delivery share</span>
+                  <b>{money(payment.value.delivery_charge)}</b>
+                </div>
+                <div className="between">
+                  <span>Platform fee</span>
+                  <b>{money(payment.value.platform_fee)}</b>
+                </div>
+                <div className="between">
+                  <span>GST (5%)</span>
+                  <b>{money(payment.value.gst)}</b>
+                </div>
+                {payment.value.fees.map((fee, i) => (
+                  <div className="between" key={i}>
+                    <span>Previous missed checkout fee</span>
+                    <b>{money(fee.amount)}</b>
+                  </div>
+                ))}
+                <div className="between">
+                  <b>Total payable</b>
+                  <b>{money(payment.value.total)}</b>
+                </div>
+                {payment.value.paid ? (
+                  <div className="actions">
+                    {payment.value.all_paid ? (
+                      <Button
+                        disabled={action.busy}
+                        onClick={() =>
+                          action.run(async () => {
+                            await api(base + "/place-order", "POST");
+                            await Promise.all([live.load(), reload(), delivery.load()]);
+                          })
+                        }
+                      >
+                        Place Order
+                      </Button>
+                    ) : (
+                      <p>Payment cleared · Waiting for classmates to pay</p>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    <div className="actions">
+                      <Button
+                        disabled={action.busy}
+                        onClick={() =>
+                          action.run(async () => {
+                            await api(base + "/payment", "POST", {
+                              accepted_total: payment.value!.total,
+                              success: true,
+                            });
+                            await Promise.all([
+                              payment.load(),
+                              live.load(),
+                              reload(),
+                            ]);
+                          })
+                        }
+                      >
+                        Mock Pay {money(payment.value.total)}
+                      </Button>
+                      <Dialog>
+                        <DialogTrigger asChild>
+                          <Button variant="outline">Back out</Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                          <DialogTitle>Leave this order?</DialogTitle>
+                          <DialogDescription>
+                            This cancels the group order and refunds classmates
+                            who paid. A {money(data.penalty)} fee will be added
+                            to your next checkout.
+                          </DialogDescription>
+                          <DialogFooter>
+                            <DialogClose asChild>
+                              <Button variant="outline">Keep my order</Button>
+                            </DialogClose>
+                            <DialogClose asChild>
+                              <Button
+                                disabled={action.busy}
+                                onClick={() =>
+                                  action.run(async () => {
+                                    await api(base + "/withdraw", "POST");
+                                    await Promise.all([live.load(), reload()]);
+                                  })
+                                }
+                              >
+                                Confirm withdrawal
+                              </Button>
+                            </DialogClose>
+                          </DialogFooter>
+                        </DialogContent>
+                      </Dialog>
+                    </div>
+                    <small>
+                      Backing out now or missing payment adds{" "}
+                      {money(data.penalty)} to your next checkout.
+                    </small>
+                  </>
+                )}
+              </div>
             )
           )}
         </Card>
@@ -325,15 +418,15 @@ export default function Groups() {
         charge.error ||
         (group.status === "locked" && payment.error) ||
         delivery.error) && (
-        <p role="alert" className="error">
-          {action.error ||
-            bill.error ||
-            cart.error ||
-            charge.error ||
-            (group.status === "locked" && payment.error) ||
-            delivery.error}
-        </p>
-      )}
+          <p role="alert" className="error">
+            {action.error ||
+              bill.error ||
+              cart.error ||
+              charge.error ||
+              (group.status === "locked" && payment.error) ||
+              delivery.error}
+          </p>
+        )}
       <p role="status">{notice}</p>
       {group.joined && (
         <div className="split">
@@ -351,17 +444,52 @@ export default function Groups() {
                   </p>
                 </div>
                 {open && i.student_id === data.account && (
-                  <Button
-                    variant="outline"
-                    onClick={() =>
-                      action.run(async () => {
-                        await api("/cart/items/" + i.id, "DELETE");
-                        await refresh();
-                      })
-                    }
-                  >
-                    Remove
-                  </Button>
+                  <div className="actions">
+                    <Button
+                      disabled={action.busy}
+                      variant="outline"
+                      onClick={() =>
+                        action.run(async () => {
+                          if (i.quantity <= 1) {
+                            await api("/cart/items/" + i.id, "DELETE");
+                          } else {
+                            await api("/cart/items/" + i.id, "PATCH", {
+                              quantity: i.quantity - 1,
+                            });
+                          }
+                          await refresh();
+                        })
+                      }
+                    >
+                      −
+                    </Button>
+                    <Button
+                      disabled={action.busy || i.quantity >= 20}
+                      variant="outline"
+                      onClick={() =>
+                        action.run(async () => {
+                          await api("/cart/items/" + i.id, "PATCH", {
+                            quantity: i.quantity + 1,
+                          });
+                          await refresh();
+                        })
+                      }
+                    >
+                      +
+                    </Button>
+                    <Button
+                      disabled={action.busy}
+                      variant="outline"
+                      onClick={() =>
+                        action.run(async () => {
+                          await api("/cart/items/" + i.id, "DELETE");
+                          await refresh();
+                        })
+                      }
+                    >
+                      Remove
+                    </Button>
+                  </div>
                 )}
               </div>
             ))}
@@ -405,15 +533,15 @@ export default function Groups() {
                     100,
                     (bill.value.total_amount /
                       Math.max(1, bill.value.minimum_order)) *
-                      100,
+                    100,
                   )}
                 />
                 <p>
                   {bill.value.meets_minimum_order
                     ? "Restaurant minimum reached"
                     : money(
-                        bill.value.minimum_order - bill.value.total_amount,
-                      ) + " to the restaurant minimum"}
+                      bill.value.minimum_order - bill.value.total_amount,
+                    ) + " to the restaurant minimum"}
                 </p>
                 {bill.value.contributions.map((c) => (
                   <div className="between" key={c.student_id}>
@@ -423,27 +551,150 @@ export default function Groups() {
                     <b>{money(c.amount)}</b>
                   </div>
                 ))}
+                {open &&
+                  group.creator_id === data.account &&
+                  bill.value.meets_minimum_order && (
+                    <Button
+                      disabled={action.busy}
+                      onClick={() =>
+                        action.run(async () => {
+                          await api(base + "/lock", "POST");
+                          await Promise.all([
+                            live.load(),
+                            reload(),
+                            payment.load(),
+                          ]);
+                        })
+                      }
+                    >
+                      End Timer &amp; Lock Cart
+                    </Button>
+                  )}
               </>
             )}
-            {delivery.value && (
-              <p>
-                Delivery · {delivery.value.status} ·{" "}
-                {delivery.value.delivery_gate}
-              </p>
+            {delivery.value && (() => {
+              const progressByStatus: Record<string, number> = {
+                unassigned: 15,
+                assigned: 25,
+                accepted: 40,
+                picked_up: 60,
+                out_for_delivery: 80,
+                arrived_at_gate: 95,
+                completed: 100,
+              };
+              const pct = progressByStatus[delivery.value.status] ?? 20;
+              const pinX = 24 + (252 * pct) / 100;
+              return (
+                <div className="stack">
+                  <div className="between">
+                    <b>Delivery · {delivery.value.status}</b>
+                    <small>{delivery.value.delivery_gate}</small>
+                  </div>
+                  <svg
+                    viewBox="0 0 300 84"
+                    className="w-full rounded-xl border bg-slate-950/90 p-2"
+                    aria-label="Live campus delivery map"
+                  >
+                    <line
+                      x1="24"
+                      y1="44"
+                      x2="276"
+                      y2="44"
+                      stroke="#334155"
+                      strokeWidth="4"
+                      strokeDasharray="6 4"
+                    />
+                    <line
+                      x1="24"
+                      y1="44"
+                      x2={pinX}
+                      y2="44"
+                      stroke="#f97316"
+                      strokeWidth="4"
+                    />
+                    <circle cx="24" cy="44" r="6" fill="#38bdf8" />
+                    <circle cx="276" cy="44" r="6" fill="#22c55e" />
+                    <circle cx={pinX} cy="44" r="8" fill="#f97316" />
+                    <text x="12" y="70" fill="#cbd5e1" fontSize="9">
+                      {delivery.value.pickup_location.slice(0, 18)}
+                    </text>
+                    <text x="200" y="70" fill="#cbd5e1" fontSize="9">
+                      {delivery.value.delivery_gate.slice(0, 18)}
+                    </text>
+                  </svg>
+                  {liveLocation.value && (
+                    <small>
+                      Live GPS: {liveLocation.value.latitude.toFixed(4)},{" "}
+                      {liveLocation.value.longitude.toFixed(4)}
+                    </small>
+                  )}
+                  {myParcel && (
+                    <small>
+                      Your parcel: <b>{myParcel.collection_status}</b>
+                      {myOtpNotification ? " · " + myOtpNotification.message : ""}
+                    </small>
+                  )}
+                  {deliveryHistory.value && deliveryHistory.value.length > 0 && (
+                    <small>
+                      Latest update:{" "}
+                      {deliveryHistory.value[deliveryHistory.value.length - 1].new_status}
+                    </small>
+                  )}
+                  {group.status === "ordered" && (
+                    <Button
+                      disabled={action.busy}
+                      onClick={() =>
+                        action.run(async () => {
+                          await api(base + "/complete-delivery", "POST");
+                          await Promise.all([
+                            live.load(),
+                            reload(),
+                            delivery.load(),
+                            deliveryHistory.load(),
+                            parcels.load(),
+                          ]);
+                        })
+                      }
+                    >
+                      Complete Delivery (End Order)
+                    </Button>
+                  )}
+                </div>
+              );
+            })()}
+            {charge.value && (
+              <div className="stack receipt">
+                <div className="between">
+                  <b>Order receipt</b>
+                  <small>
+                    Delivery {money(charge.value.total_delivery_fee)} ·{" "}
+                    {charge.value.allocation_method} split
+                  </small>
+                </div>
+                {charge.value.breakdown.map((c) => (
+                  <div className="between line" key={c.student_id}>
+                    <span>
+                      {c.student_id === data.account ? "You" : "Classmate"}
+                      <small>
+                        {" "}
+                        · Food {money(c.food_subtotal)} + Delivery{" "}
+                        {money(c.delivery_fee_share)}
+                      </small>
+                    </span>
+                    <b>{money(c.total_contribution)}</b>
+                  </div>
+                ))}
+                {(group.payment === "paid" || payment.value?.paid) && (
+                  <Badge className="gap-2 w-fit">Payment settled</Badge>
+                )}
+              </div>
             )}
-            {charge.value?.breakdown.map((c) => (
-              <p key={c.student_id}>
-                {c.student_id === data.account ? "You" : "Classmate"} ·{" "}
-                {money(c.total_contribution)}
-              </p>
-            ))}
-            {ordered && group.payment === "paid" && <b>Contribution paid</b>}
             {ordered &&
               payment.value &&
-              (payment.value.paid ? (
-                <b>Contribution paid</b>
-              ) : (
+              !payment.value.paid &&
+              !charge.value && (
                 <Button
+                  disabled={action.busy}
                   onClick={() =>
                     action.run(async () => {
                       await api(base + "/payment", "POST", {
@@ -456,7 +707,7 @@ export default function Groups() {
                 >
                   Mock pay {money(payment.value.total)}
                 </Button>
-              ))}
+              )}
           </aside>
         </div>
       )}

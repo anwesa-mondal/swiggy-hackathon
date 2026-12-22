@@ -1,6 +1,7 @@
 "use client";
 import "./globals.css";
 import "./campus.css";
+import "./theme.css";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -37,7 +38,9 @@ export default function RootLayout({
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
+  const [password, setPassword] = useState("");
+  const [college, setCollege] = useState("campus-01");
+  const [signingIn, setSigningIn] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [picker, setPicker] = useState<boolean | null>(null);
   const [account, setAccount] = useState(false);
@@ -135,6 +138,39 @@ export default function RootLayout({
       clearInterval(timer);
     };
   }, [studentId, api, path]);
+  async function handleAuth(mode: "signin" | "signup") {
+    if (!client || signingIn) return;
+    setSigningIn(true);
+    setError("");
+    try {
+      const cleanEmail = email.trim();
+      const cleanCollege = college.trim() || "campus-01";
+      const res =
+        mode === "signup"
+          ? await client.auth.signUp({ email: cleanEmail, password })
+          : await client.auth.signInWithPassword({ email: cleanEmail, password });
+
+      if (res.error) throw Error(res.error.message);
+
+      const accessToken = res.data.session?.access_token || "";
+      if (!accessToken) {
+        throw Error(
+          "Account created! Please confirm your email (or disable Confirm email in Supabase) and then click Sign In.",
+        );
+      }
+
+      await request("/students/me", accessToken, "PUT", {
+        name: cleanEmail.split("@")[0] || "Student",
+        college_id: cleanCollege,
+      });
+      setToken(accessToken);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSigningIn(false);
+    }
+  }
+
   async function resetPreview() {
     if (
       !confirm(
@@ -235,51 +271,56 @@ export default function RootLayout({
             </div>
           )}
           {!ready || (token && !data && !operators.length && !error) ? (
-            <p role="status">Loading your campusâ€¦</p>
+            <p role="status">Loading your campus…</p>
           ) : !token ? (
             <section className="signin">
               <h1>Food for your campus.</h1>
-              <p>Sign in with your college email to choose a pickup gate.</p>
-              <Button
-                disabled={!client}
-                onClick={async () => {
-                  const result = await client?.auth.signInWithOAuth({
-                    provider: "google",
-                    options: {
-                      redirectTo:
-                        location.origin + location.pathname + location.search,
-                      queryParams: { prompt: "select_account" },
-                    },
-                  });
-                  if (result?.error) setError(result.error.message);
-                }}
-              >
-                Continue with Google
-              </Button>
+              <p>Sign in or create an account with your email and college name.</p>
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
-                  if (client) {
-                    const { error } = await client.auth.signInWithOtp({
-                      email,
-                      options: { emailRedirectTo: location.href },
-                    });
-                    if (error) setError(error.message);
-                    else setSent(true);
-                  }
+                  await handleAuth("signin");
                 }}
               >
                 <Input
                   type="email"
                   required
-                  placeholder="College email address"
-                  aria-label="College email"
+                  placeholder="Email address"
+                  aria-label="Email address"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                 />
-                <Button>Send sign-in link</Button>
+                <Input
+                  type="password"
+                  required
+                  minLength={6}
+                  placeholder="Password (min 6 chars)"
+                  aria-label="Password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+                <Input
+                  type="text"
+                  required
+                  placeholder="College name / ID (e.g. campus-01)"
+                  aria-label="College name"
+                  value={college}
+                  onChange={(e) => setCollege(e.target.value)}
+                />
+                <div className="actions">
+                  <Button type="submit" disabled={!client || signingIn}>
+                    {signingIn ? "Please wait…" : "Sign In"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!client || signingIn}
+                    onClick={() => void handleAuth("signup")}
+                  >
+                    Sign Up
+                  </Button>
+                </div>
               </form>
-              {sent && <p>Check your inbox for your sign-in link.</p>}
             </section>
           ) : (
             <CampusContext.Provider

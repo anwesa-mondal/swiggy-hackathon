@@ -41,8 +41,7 @@ export default function Menu() {
           <div>
             <h2>Order with classmates</h2>
             <p>
-              {data.gates.find((g) => g.id === data.gate)?.gate_name} · Visible
-              to students at {data.college}
+              {data.gates.find((g) => g.id === data.gate)?.gate_name || "Choose a gate"} · Pick a dish below to start a shared cart at {data.college}
             </p>
           </div>
           <div className="flex flex-wrap items-end gap-3">
@@ -57,35 +56,6 @@ export default function Menu() {
                 onChange={(e) => setMinutes(e.target.value)}
               />
             </label>
-            <Button
-              disabled={
-                action.busy ||
-                !Number.isInteger(+minutes) ||
-                +minutes < 1 ||
-                +minutes > 1440
-              }
-              onClick={() =>
-                action.run(async () => {
-                  if (!data.gate) {
-                    gatePicker();
-                    return;
-                  }
-                  const g = await api<{ id: string }>(
-                    "/campus/groups",
-                    "POST",
-                    {
-                      restaurant: r.id,
-                      gate: data.gate,
-                      minutes: +minutes,
-                    },
-                  );
-                  await reload();
-                  router.push("/groups?id=" + g.id);
-                })
-              }
-            >
-              Start shared cart
-            </Button>
           </div>
         </div>
         <small>
@@ -118,9 +88,45 @@ export default function Menu() {
               </div>
               <b>{money(i.price)}</b>
             </div>
-            <p>
-              {i.diet} · Serves {i.servings} · ★ {i.rating}
-            </p>
+            <div className="between flex-wrap gap-2">
+              <p>
+                {i.diet} · Serves {i.servings} · ★ {i.rating}
+              </p>
+              <Button
+                disabled={
+                  action.busy ||
+                  !Number.isInteger(+minutes) ||
+                  +minutes < 1 ||
+                  +minutes > 1440
+                }
+                onClick={() =>
+                  action.run(async () => {
+                    if (!data.gate) {
+                      gatePicker();
+                      return;
+                    }
+                    const g = await api<{ id: string }>(
+                      "/campus/groups",
+                      "POST",
+                      {
+                        restaurant: r.id,
+                        gate: data.gate,
+                        minutes: +minutes,
+                      },
+                    );
+                    await api("/cart/items", "POST", {
+                      group_order_id: g.id,
+                      menu_item_id: i.id,
+                      quantity: 1,
+                    });
+                    await reload();
+                    router.push("/groups?id=" + g.id);
+                  })
+                }
+              >
+                Add &amp; Start Shared Cart
+              </Button>
+            </div>
             <small>
               {i.allergens.length
                 ? "Contains " + i.allergens.join(", ")

@@ -42,11 +42,11 @@ class Query:
         self.one=True
         return self
 
-    def insert(self,payload):
+    def insert(self,payload,**_kwargs):
         self.op,self.payload="insert",payload
         return self
 
-    def upsert(self,payload,on_conflict):
+    def upsert(self,payload,on_conflict,**_kwargs):
         self.op,self.payload,self.keys="upsert",payload,on_conflict.split(",")
         return self
 

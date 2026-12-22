@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     DELIVERY_MAX_ACTIVE_ASSIGNMENTS: int = 2
     DEFAULT_DELIVERY_FEE: float = 60.0
     DEFAULT_DELIVERY_ALLOCATION_METHOD: str = "proportional"
+    PLATFORM_FEE: float = 5.0
+    GST_RATE: float = 0.05
     PARCEL_OTP_TTL_MINUTES: int = 120
     PARCEL_OTP_MAX_ATTEMPTS: int = 5
     LOCATION_UPDATE_MIN_INTERVAL_SECONDS: int = 5

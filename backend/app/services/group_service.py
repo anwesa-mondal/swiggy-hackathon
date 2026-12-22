@@ -152,10 +152,21 @@ def get_group_summary(db: Client, group_id: str, user_id: str) -> dict:
         for row in (existing_contrib_resp.data or [])
     }
 
+    is_timed = bool(group.get("timed"))
     contributions = []
     for student_id, amount in sorted(per_student.items()):
         rounded = round(amount, 2)
         payment_status = existing_status.get(student_id, "pending")
+        if not is_timed:
+            db.table("contributions").upsert(
+                {
+                    "group_order_id": group_id,
+                    "student_id": student_id,
+                    "amount": rounded,
+                    "payment_status": payment_status,
+                },
+                on_conflict="group_order_id,student_id",
+            ).execute()
         contributions.append(
             {
                 "student_id": student_id,
