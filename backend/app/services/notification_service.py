@@ -69,12 +69,12 @@ def create_notification(
         "is_read": False,
         "dedupe_key": dedupe_key,
     }
-    response = db.table("notifications").insert(payload).execute()
-    if response.data:
+    response = db.table("notifications").insert(payload, returning="minimal").execute()
+    created = dict(payload)
+    if response is not None and response.data:
         created = response.data[0]
-        _dispatch_external_push_hook(created)
-        return created
-    return None
+    _dispatch_external_push_hook(created)
+    return created
 
 
 def notify_users(

@@ -49,6 +49,57 @@ def _sanitize_parcel(parcel: dict) -> dict:
     }
 
 
+def ensure_parcel_for_student(
+    db: Client, delivery_id: str, group_order_id: str, student_id: str
+) -> dict:
+    """Create a parcel and private OTP for a single paid student if not already created."""
+    existing = (
+        db.table("delivery_parcels")
+        .select("*")
+        .eq("delivery_id", delivery_id)
+        .eq("student_id", student_id)
+        .maybe_single()
+        .execute()
+    )
+    if existing is not None and existing.data is not None:
+        return _sanitize_parcel(existing.data)
+
+    expires_at = (_now() + timedelta(minutes=settings.PARCEL_OTP_TTL_MINUTES)).isoformat()
+    otp = _generate_otp()
+    code_hash = _hash_otp(otp)
+    parcel_payload = {
+        "delivery_id": delivery_id,
+        "group_order_id": group_order_id,
+        "student_id": student_id,
+        "verification_code_hash": code_hash,
+        "code_expires_at": expires_at,
+        "failed_attempts": 0,
+        "collection_status": "pending",
+    }
+    resp = (
+        db.table("delivery_parcels")
+        .upsert(
+            parcel_payload,
+            on_conflict="delivery_id,student_id",
+            returning="minimal",
+        )
+        .execute()
+    )
+    create_notification(
+        db=db,
+        user_id=student_id,
+        title="Your Parcel Collection Code",
+        message=f"Present code {otp} at the delivery gate to collect your parcel.",
+        notification_type="parcel_otp",
+        delivery_id=delivery_id,
+        group_order_id=group_order_id,
+        dedupe_key=f"parcel_otp:{delivery_id}:{student_id}",
+    )
+    if resp is not None and resp.data:
+        return _sanitize_parcel(resp.data[0])
+    return _sanitize_parcel({"id": "", **parcel_payload})
+
+
 def create_parcels_for_group(db: Client, delivery_id: str, group_order_id: str) -> list[dict]:
     cart_resp = (
         db.table("cart_items")
@@ -63,24 +114,27 @@ def create_parcels_for_group(db: Client, delivery_id: str, group_order_id: str) 
     for student_id in student_ids:
         otp = _generate_otp()
         code_hash = _hash_otp(otp)
+        parcel_payload = {
+            "delivery_id": delivery_id,
+            "group_order_id": group_order_id,
+            "student_id": student_id,
+            "verification_code_hash": code_hash,
+            "code_expires_at": expires_at,
+            "failed_attempts": 0,
+            "collection_status": "pending",
+        }
         resp = (
             db.table("delivery_parcels")
-            .upsert(
-                {
-                    "delivery_id": delivery_id,
-                    "group_order_id": group_order_id,
-                    "student_id": student_id,
-                    "verification_code_hash": code_hash,
-                    "code_expires_at": expires_at,
-                    "failed_attempts": 0,
-                    "collection_status": "pending",
-                },
-                on_conflict="delivery_id,student_id",
+            .insert(
+                parcel_payload,
+                returning="minimal",
             )
             .execute()
         )
-        if resp.data:
+        if resp is not None and resp.data:
             created_parcels.append(_sanitize_parcel(resp.data[0]))
+        else:
+            created_parcels.append(_sanitize_parcel({"id": "", **parcel_payload}))
 
         create_notification(
             db=db,
@@ -126,10 +180,13 @@ def verify_parcel_otp(
     delivery = delivery_resp.data
 
     if not is_admin:
+        delivery_person_id = delivery.get("delivery_person_id")
+        if not delivery_person_id:
+            raise ForbiddenError("Only the assigned delivery person or admin can verify parcels")
         person_resp = (
             db.table("delivery_persons")
             .select("id, user_id")
-            .eq("id", delivery.get("delivery_person_id"))
+            .eq("id", delivery_person_id)
             .maybe_single()
             .execute()
         )
