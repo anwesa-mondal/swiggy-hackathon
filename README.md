@@ -2,7 +2,7 @@
 
 A college food-ordering prototype that helps classmates reach restaurant minimums, negotiate group prices and plan meals within a budget. Students choose a pickup gate for their verified campus. Restaurants can see pooled demand and price meals by quantity.
 
-**[Watch the narrated demo · 3 min 57 sec](docs/media/swiggy-campus.mp4)** &nbsp; · &nbsp; [Download captions](docs/media/swiggy-campus.srt) &nbsp; · &nbsp; [Run locally](#run-the-showcase)
+**[Watch DEMO](docs/media/swiggy-campus.mp4)** &nbsp;  · &nbsp; [Run locally](#run-the-showcase)
 
 [![Swiggy Campus discovery screen with the three ordering options, cuisine picker and restaurant search](docs/media/discover.png)](docs/media/swiggy-campus.mp4)
 
