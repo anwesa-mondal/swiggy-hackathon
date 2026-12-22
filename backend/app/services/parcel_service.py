@@ -67,19 +67,21 @@ def ensure_parcel_for_student(
     expires_at = (_now() + timedelta(minutes=settings.PARCEL_OTP_TTL_MINUTES)).isoformat()
     otp = _generate_otp()
     code_hash = _hash_otp(otp)
+    parcel_payload = {
+        "delivery_id": delivery_id,
+        "group_order_id": group_order_id,
+        "student_id": student_id,
+        "verification_code_hash": code_hash,
+        "code_expires_at": expires_at,
+        "failed_attempts": 0,
+        "collection_status": "pending",
+    }
     resp = (
         db.table("delivery_parcels")
         .upsert(
-            {
-                "delivery_id": delivery_id,
-                "group_order_id": group_order_id,
-                "student_id": student_id,
-                "verification_code_hash": code_hash,
-                "code_expires_at": expires_at,
-                "failed_attempts": 0,
-                "collection_status": "pending",
-            },
+            parcel_payload,
             on_conflict="delivery_id,student_id",
+            returning="minimal",
         )
         .execute()
     )
@@ -93,9 +95,9 @@ def ensure_parcel_for_student(
         group_order_id=group_order_id,
         dedupe_key=f"parcel_otp:{delivery_id}:{student_id}",
     )
-    if resp.data:
+    if resp is not None and resp.data:
         return _sanitize_parcel(resp.data[0])
-    raise RuntimeError("Failed to create parcel for student")
+    return _sanitize_parcel({"id": "", **parcel_payload})
 
 
 def create_parcels_for_group(db: Client, delivery_id: str, group_order_id: str) -> list[dict]:
@@ -112,24 +114,27 @@ def create_parcels_for_group(db: Client, delivery_id: str, group_order_id: str) 
     for student_id in student_ids:
         otp = _generate_otp()
         code_hash = _hash_otp(otp)
+        parcel_payload = {
+            "delivery_id": delivery_id,
+            "group_order_id": group_order_id,
+            "student_id": student_id,
+            "verification_code_hash": code_hash,
+            "code_expires_at": expires_at,
+            "failed_attempts": 0,
+            "collection_status": "pending",
+        }
         resp = (
             db.table("delivery_parcels")
-            .upsert(
-                {
-                    "delivery_id": delivery_id,
-                    "group_order_id": group_order_id,
-                    "student_id": student_id,
-                    "verification_code_hash": code_hash,
-                    "code_expires_at": expires_at,
-                    "failed_attempts": 0,
-                    "collection_status": "pending",
-                },
-                on_conflict="delivery_id,student_id",
+            .insert(
+                parcel_payload,
+                returning="minimal",
             )
             .execute()
         )
-        if resp.data:
+        if resp is not None and resp.data:
             created_parcels.append(_sanitize_parcel(resp.data[0]))
+        else:
+            created_parcels.append(_sanitize_parcel({"id": "", **parcel_payload}))
 
         create_notification(
             db=db,

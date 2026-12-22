@@ -31,7 +31,7 @@ class FakeQuery:
         self.payload = payload
         return self
 
-    def upsert(self, payload, on_conflict: str | None = None):
+    def upsert(self, payload, on_conflict: str | None = None, **_kwargs):
         self.op = "upsert"
         self.payload = payload
         self.on_conflict = on_conflict

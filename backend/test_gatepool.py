@@ -293,6 +293,24 @@ if isinstance(notifs, list):
         test("Mark first notification read", "PATCH", f"/api/v1/notifications/{notifs[0]['id']}/read")
 
 # 13. Admin delivery-person list & assignment (optional)
+active_statuses = {"assigned", "accepted", "picked_up", "out_for_delivery", "arrived_at_gate"}
+if ADMIN_TOKEN and DRIVER_TOKEN:
+    # Free up stale active test deliveries on the driver from prior runs
+    existing_driver_deliveries = requests.get(
+        BASE_URL + "/api/v1/delivery-persons/me/deliveries",
+        headers={"Authorization": f"Bearer {DRIVER_TOKEN}", "Accept": "application/json"},
+        timeout=60,
+    )
+    if existing_driver_deliveries.status_code == 200:
+        for old_d in existing_driver_deliveries.json():
+            if old_d.get("id") != delivery_id and old_d.get("status") in active_statuses:
+                requests.patch(
+                    BASE_URL + f"/api/v1/deliveries/{old_d['id']}/status",
+                    headers={"Authorization": f"Bearer {ADMIN_TOKEN}", "Accept": "application/json"},
+                    json={"status": "cancelled", "notes": "Cleanup stale test delivery"},
+                    timeout=60,
+                )
+
 if ADMIN_TOKEN:
     drivers = test(
         "Admin list delivery persons",

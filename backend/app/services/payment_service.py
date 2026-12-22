@@ -109,7 +109,8 @@ def _record_transaction(
             "amount": str(amount),
             "provider_reference": provider_reference,
             "idempotency_key": idempotency_key,
-        }
+        },
+        returning="minimal",
     ).execute()
 
 
